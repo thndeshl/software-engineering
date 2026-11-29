@@ -7,10 +7,10 @@
   <!-- pudin 폴더에서 python -m http.server 8001 실행 후
        http://localhost:8001/dev/viewer_test.html?pdf=large.pdf
        ?autotest=1 을 붙이면 완료 확인 항목을 자동으로 검사해 화면 오른쪽 아래에 결과를 표시한다 -->
+  <link rel="stylesheet" href="../app/static/css/common.css">
   <link rel="stylesheet" href="../app/static/css/workspace.css">
   <style>
-    body { margin: 0; font-family: sans-serif; }
-    .memo { margin-bottom: 6px; padding: 6px; background: #fff3a8; border-radius: 3px; font-size: 13px; }
+    .workspace { height: 100vh; }  /* 테스트 페이지에는 base.html 헤더가 없다 */
     #dev-panel { position: fixed; right: 8px; bottom: 8px; width: 340px; max-height: 45vh; overflow: auto;
                  padding: 8px; font: 12px/1.4 monospace; white-space: pre-wrap; word-break: break-all;
                  background: rgba(0, 0, 0, .8); color: #fff; border-radius: 6px; z-index: 10; }
@@ -56,7 +56,7 @@
       fake.forEach(function (f) {
         var slot = document.querySelector('.memo-slot[data-page="' + f[0] + '"][data-side="' + f[1] + '"]');
         for (var i = 1; slot && i <= f[2]; i++) {
-          slot.insertAdjacentHTML('beforeend', '<div class="memo">' + f[0] + '쪽 ' + f[1] + ' 메모 ' + i + '</div>');
+          slot.insertAdjacentHTML('beforeend', '<article class="memo-card memo-yellow"><div class="memo-time">p.' + f[0] + ' · ' + f[1] + '</div><p>메모 ' + i + '</p></article>');
         }
       });
       show();

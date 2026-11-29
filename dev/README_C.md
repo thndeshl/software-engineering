@@ -80,7 +80,11 @@ PudinViewer.goToPage(result.page_no);
 | `dev/large.pdf` | 300페이지 PDF (1.2MB) | 7장 C P3 |
 | `dev/make_sample_pdf.py` | 위 두 PDF를 만드는 스크립트 (표준 라이브러리만 사용) | |
 
-`app/templates/workspace.html`은 아직 만들지 않았습니다 (아래 "남은 일").
+| `app/templates/workspace.html` | 실제 화면 (`/workspace/{document_id}`, A의 `pages.py`). `base.html`의 `nav`·`content`·`scripts` 블록 사용 | 6-1 |
+
+- `workspace.html`은 A가 처음 만든 화면을 B안 구조로 바꾼 것입니다. 헤더 nav 버튼(내 문서함 · `#add-memo-btn` · `#logout-btn`)과 `auth.js` 로드는 그대로 두었습니다.
+- `workspace.css`의 메모 카드 스타일(`.memo-card`, `.memo-yellow`, `.memo-mint`, `.memo-white`, `.memo-time`)은 A 디자인을 유지했습니다. D는 슬롯 안에서 이 클래스를 쓰면 됩니다.
+- `.workspace` 높이는 `calc(100vh - 56px - 64px)`입니다 (common.css의 헤더 56px + `.main-container` 위아래 padding). 헤더나 padding이 바뀌면 같이 고칩니다.
 
 ## 실행 방법 (Windows 11)
 
@@ -112,9 +116,9 @@ PudinViewer.goToPage(999);                               // false, 무시됨
 
 ## 남은 일
 
-1. **`workspace.html`**: A의 `base.html`에 블록(`title`, `head`, `content`, `scripts`)과 `/static` mount가 생겼습니다. 만들기로 정해지면 `viewer_test.html`의 `.workspace` 구조를 `content`에, 스크립트를 `scripts`에 옮기고 data 속성을 `data-document-id="{{ document.id }}" data-pdf-url="/api/documents/{{ document.id }}/file"`로 바꿉니다. 헤더가 생기면 `.workspace { height: 100vh }`를 줄입니다.
-2. **A에게 확인**: `/workspace/{document_id}` 라우트가 넘겨 줄 템플릿 변수 이름, 401일 때 `/login`으로 보낼지.
-3. **B `/file` 완성 후**: 실제 문서로 열어 오류 문구(401/403/404)를 확인합니다.
+1. **D·B 스크립트 연결**: `memo.js`(D), `search.js`(B)가 생기면 `workspace.html`의 `scripts` 블록에서 `viewer.js`보다 위에 넣습니다.
+2. **B `/file` 완성 후**: 실제 문서로 열어 봅니다. 지금은 `/api/documents/{id}/file`이 없어 "문서를 찾을 수 없습니다."가 표시됩니다. 비로그인 접근은 A의 `pages.py`가 화면 단계에서 `/login`으로 보냅니다.
+3. **401/403 문구**: `/file`이 401/403을 돌려줄 때 문구가 맞는지 확인합니다.
 4. **실제 브라우저 창 확인**: 지금까지 헤드리스 Chrome으로만 확인했습니다. Chrome·Edge에서 직접 스크롤해 끊김이 없는지 봅니다.
 5. **Phase 3**: 이미지가 많은 실제 강의자료 PDF로 `/file`을 거쳐 1초 기준을 측정합니다. `viewer.js`가 `performance.mark('viewer-open-start')`, `performance.mark('viewer-page-rendered', {detail: {page}})`를 남깁니다.
 
