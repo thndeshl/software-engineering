@@ -9,3 +9,7 @@ python-jose[cryptography]
 python-multipart
 jinja2
 email-validator
+pypdf
+python-jose[cryptography]
+passlib[bcrypt]
+email-validator
