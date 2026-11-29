@@ -7,6 +7,7 @@
 
 {% block nav %}
   <span style="margin-right: 10px; font-size: 0.9rem;">{{ user.nickname }}님</span>
+  <button type="button" id="theme-toggle-btn" class="btn-secondary" style="margin-right: 8px;">다크모드</button>
   <button type="button" id="logout-btn" class="btn-secondary">로그아웃</button>
 {% endblock %}
 
@@ -46,8 +47,54 @@
   const uploadBtn = document.getElementById("upload-pdf-btn");
   const fileInput = document.getElementById("pdf-file-input");
   const filterBtns = Array.from(document.querySelectorAll(".filter-btn"));
+  const themeBtn = document.getElementById("theme-toggle-btn");
 
   let currentCategory = "전체 문서";
+
+  function syncThemeButton(theme) {
+    const isDark = theme === "dark";
+    document.documentElement.setAttribute("data-theme", isDark ? "dark" : "cream");
+    localStorage.setItem("pudin_theme", isDark ? "dark" : "cream");
+    if (themeBtn) {
+      themeBtn.textContent = isDark ? "라이트모드" : "다크모드";
+    }
+  }
+
+  const initialTheme =
+    document.documentElement.getAttribute("data-theme") ||
+    "{{ user.theme_setting or 'cream' }}";
+  syncThemeButton(initialTheme);
+
+  window.addEventListener("pudin-theme-loaded", (e) => {
+    syncThemeButton(e.detail);
+  });
+
+  if (themeBtn) {
+    themeBtn.addEventListener("click", async () => {
+      const current = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "cream";
+      const next = current === "dark" ? "cream" : "dark";
+      syncThemeButton(next);
+
+      try {
+        const res = await fetch("/api/users/me/settings", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          credentials: "same-origin",
+          body: JSON.stringify({ theme_setting: next }),
+        });
+        if (res.status === 401) {
+          window.location.href = "/login";
+          return;
+        }
+        if (res.ok) {
+          const updated = await res.json();
+          syncThemeButton(updated.theme_setting);
+        }
+      } catch (err) {
+        console.error("테마 저장 실패:", err);
+      }
+    });
+  }
 
   function formatDate(isoStr) {
     if (!isoStr) return "";

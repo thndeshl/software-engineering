@@ -5,6 +5,24 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{% block title %}Pudin{% endblock %}</title>
   <link rel="stylesheet" href="/static/css/common.css" />
+  <script>
+    (() => {
+      const saved = localStorage.getItem("pudin_theme");
+      if (saved === "dark" || saved === "cream") {
+        document.documentElement.setAttribute("data-theme", saved);
+      }
+      fetch("/api/users/me", { credentials: "same-origin" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((me) => {
+          if (me && (me.theme_setting === "dark" || me.theme_setting === "cream")) {
+            document.documentElement.setAttribute("data-theme", me.theme_setting);
+            localStorage.setItem("pudin_theme", me.theme_setting);
+            window.dispatchEvent(new CustomEvent("pudin-theme-loaded", { detail: me.theme_setting }));
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
   {% block head %}{% endblock %}
 </head>
 <body>

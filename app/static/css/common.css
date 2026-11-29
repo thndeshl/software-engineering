@@ -144,3 +144,53 @@ body {
   font-weight: 600;
   text-decoration: none;
 }
+
+/* 다크모드 테마 (연한 파스텔 코코아·플럼 톤) */
+html[data-theme="dark"] {
+  --bg-cream: #3D3336;
+  --header-brown: #362B2F;
+  --accent-caramel: #9E829C;
+  --accent-hover: #8B6F89;
+  --text-dark: #F7EFEA;
+  --text-muted: #CFC0BA;
+  --border-soft: #5A4A50;
+}
+
+html[data-theme="dark"] .sidebar-card,
+html[data-theme="dark"] .dashboard-main,
+html[data-theme="dark"] .auth-card {
+  background: #473A3F;
+  box-shadow: 0 8px 24px rgba(24, 16, 20, 0.2);
+}
+
+html[data-theme="dark"] .doc-card {
+  background: #3D3336;
+}
+
+html[data-theme="dark"] .doc-badge {
+  background: rgba(158, 130, 156, 0.24);
+  color: #EADCE9;
+}
+
+html[data-theme="dark"] .filter-btn:hover {
+  background-color: #524449;
+}
+
+html[data-theme="dark"] .filter-btn.active {
+  background-color: #362B2F;
+  color: #F7EFEA;
+}
+
+html[data-theme="dark"] .form-group input {
+  background-color: #3D3336;
+  color: var(--text-dark);
+}
+
+html[data-theme="dark"] .btn-upload {
+  background-color: #C8C2C6;
+  color: #262022;
+}
+
+html[data-theme="dark"] .btn-upload:hover {
+  background-color: #B5AEB3;
+}
