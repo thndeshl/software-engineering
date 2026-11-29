@@ -1,104 +1,155 @@
-import os
 import uuid
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
+from pathlib import Path
+from io import BytesIO
+
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
+from pypdf import PdfReader
 
 from app.database import get_db
 from app.deps import get_current_user
 from app.models.document import Document
 from app.models.user import User
-from app.schemas.document import DocumentResponse
-
-router = APIRouter(prefix="/api/documents", tags=["documents"])
-
-UPLOAD_DIR = "uploads"
-os.makedirs(UPLOAD_DIR, exist_ok=True)
+from app.schemas.document import DocumentResponse, DocumentListResponse
 
 
-def _is_pdf(file: UploadFile, content: bytes) -> bool:
-    filename_ok = bool(file.filename and file.filename.lower().endswith(".pdf"))
-    header_ok = content.startswith(b"%PDF-")
-    return filename_ok and header_ok
+router = APIRouter(prefix="/api/documents", tags=["Documents"])
+
+UPLOAD_DIR = Path("uploads")
+UPLOAD_DIR.mkdir(exist_ok=True)
+
+MAX_FILE_SIZE = 20 * 1024 * 1024  # 20MB
 
 
-@router.post("/upload", response_model=DocumentResponse, status_code=status.HTTP_201_CREATED)
+# PDF 업로드
+@router.post("", response_model=DocumentResponse)
 async def upload_document(
     file: UploadFile = File(...),
-    title: str | None = Form(default=None),
-    category: str = Form(default="전체 문서"),
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user)
 ):
+    if not file.filename:
+        raise HTTPException(status_code=400, detail="파일명이 없습니다.")
+
+    if not file.filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="PDF 파일만 업로드할 수 있습니다.")
+
     content = await file.read()
-    if not content or not _is_pdf(file, content):
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="PDF 파일만 업로드할 수 있습니다.",
+
+    if len(content) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="파일 크기는 20MB 이하만 가능합니다.")
+
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="올바른 PDF 파일이 아닙니다.")
+
+    try:
+        reader = PdfReader(BytesIO(content))
+
+        if reader.is_encrypted:
+            raise HTTPException(status_code=400, detail="암호화된 PDF는 업로드할 수 없습니다.")
+
+        total_pages = len(reader.pages)
+
+    except HTTPException:
+        raise
+
+    except Exception:
+        raise HTTPException(status_code=400, detail="PDF 파일을 읽을 수 없습니다.")
+
+    # 고유한 파일명 생성
+    saved_filename = f"{uuid.uuid4().hex}.pdf"
+    file_path = UPLOAD_DIR / saved_filename
+
+    # 실제 PDF 파일 저장
+    try:
+        file_path.write_bytes(content)
+
+        document = Document(
+            user_id=current_user.id,
+            title=Path(file.filename).stem,
+            file_path=str(file_path),
+            total_pages=total_pages,
+            file_size=len(content)
         )
 
-    stored_name = f"{uuid.uuid4().hex}.pdf"
-    stored_path = os.path.join(UPLOAD_DIR, stored_name)
+        db.add(document)
+        db.commit()
+        db.refresh(document)
 
-    with open(stored_path, "wb") as f:
-        f.write(content)
+        return document
 
-    doc_title = (title or "").strip()
-    if not doc_title:
-        raw_name = os.path.basename(file.filename or "문서.pdf")
-        doc_title = os.path.splitext(raw_name)[0] or "제목 없는 문서"
+    except Exception:
+        db.rollback()
 
-    doc = Document(
-        user_id=current_user.id,
-        title=doc_title,
-        category=(category or "전체 문서").strip() or "전체 문서",
-        file_path=stored_path,
-    )
-    db.add(doc)
-    db.commit()
-    db.refresh(doc)
-    return doc
+        if file_path.exists():
+            file_path.unlink()
+
+        raise HTTPException(status_code=500, detail="문서 저장에 실패했습니다.")
 
 
-@router.get("", response_model=list[DocumentResponse])
-def list_documents(
-    category: str | None = Query(default=None),
+# 내 문서 목록 조회
+@router.get("", response_model=DocumentListResponse)
+def get_documents(
+    category_id: int = None,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user)
 ):
-    query = db.query(Document).filter(Document.user_id == current_user.id)
-    if category and category != "전체 문서":
-        query = query.filter(Document.category == category)
-    return query.order_by(Document.created_at.desc(), Document.id.desc()).all()
+    query = db.query(Document).filter(
+        Document.user_id == current_user.id
+    )
+
+    if category_id is not None:
+        query = query.filter(Document.category_id == category_id)
+
+    documents = query.order_by(Document.uploaded_at.desc()).all()
+
+    return {
+        "documents": documents,
+        "total": len(documents)
+    }
 
 
+# 특정 문서 정보 조회
+@router.get("/{document_id}", response_model=DocumentResponse)
+def get_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    document = db.query(Document).filter(
+        Document.id == document_id,
+        Document.user_id == current_user.id
+    ).first()
+
+    if not document:
+        raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
+
+    return document
+
+
+# PDF 파일 조회
 @router.get("/{document_id}/file")
 def get_document_file(
     document_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user)
 ):
-    doc = db.query(Document).filter(Document.id == document_id).first()
-    if doc is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="문서를 찾을 수 없습니다.",
-        )
+    document = db.query(Document).filter(
+        Document.id == document_id,
+        Document.user_id == current_user.id
+    ).first()
 
-    if doc.user_id != current_user.id:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="로그인이 필요하거나 권한이 없는 문서입니다.",
-        )
+    if not document:
+        raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
 
-    if not os.path.exists(doc.file_path):
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="문서를 찾을 수 없습니다.",
-        )
+    file_path = Path(document.file_path)
+
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail="PDF 파일이 존재하지 않습니다.")
 
     return FileResponse(
-        path=doc.file_path,
+        path=file_path,
         media_type="application/pdf",
-        filename=f"{doc.title}.pdf",
+        filename=document.title + ".pdf"
     )

@@ -2,11 +2,10 @@ import os
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+
 from app.database import Base, engine
-from app.models import user  # User 모델 등록
-from app.models import document  # Document 모델 등록
-from app.routers import auth, documents, pages
-from app.routers import users
+from app.models import user, document, category
+from app.routers import auth, documents, pages, users
 
 Base.metadata.create_all(bind=engine)
 
