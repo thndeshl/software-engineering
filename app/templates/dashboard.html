@@ -166,11 +166,13 @@
     }
 
     const cards = docs.map((doc) => {
-      const createdText = formatDate(doc.created_at);
-      const metaText = createdText ? "등록일 " + createdText : "PDF 문서";
+      const createdText = formatDate(doc.uploaded_at || doc.created_at);
+      const pageText = typeof doc.total_pages === "number" ? `${doc.total_pages}쪽` : "";
+      const metaParts = [createdText ? "등록일 " + createdText : "", pageText].filter(Boolean);
+      const metaText = metaParts.length > 0 ? metaParts.join(" · ") : "PDF 문서";
       const href = "/workspace/" + encodeURIComponent(doc.id);
       return createCardElement(
-        doc.category || "전체 문서",
+        doc.category || currentCategory || "PDF",
         doc.title || "제목 없는 문서",
         metaText,
         href
@@ -181,14 +183,7 @@
   }
 
   async function fetchDocuments() {
-    const params = new URLSearchParams();
-    if (currentCategory && currentCategory !== "전체 문서") {
-      params.set("category", currentCategory);
-    }
-    const query = params.toString();
-    const url = query ? "/api/documents?" + query : "/api/documents";
-
-    const res = await fetch(url, { credentials: "same-origin" });
+    const res = await fetch("/api/documents", { credentials: "same-origin" });
     if (res.status === 401) {
       window.location.href = "/login";
       return;
@@ -198,17 +193,16 @@
       return;
     }
 
-    const docs = await res.json();
+    const data = await res.json();
+    const docs = Array.isArray(data) ? data : (data.documents || []);
     renderDocuments(docs);
   }
 
   async function handleFileUpload(file) {
     if (!file) return;
 
-    const uploadCategory = currentCategory === "전체 문서" ? "강의 자료" : currentCategory;
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("category", uploadCategory);
 
     const originalLabel = uploadBtn ? uploadBtn.textContent : "+ PDF 업로드";
     if (uploadBtn) {
@@ -217,7 +211,7 @@
     }
 
     try {
-      const res = await fetch("/api/documents/upload", {
+      const res = await fetch("/api/documents", {
         method: "POST",
         body: formData,
         credentials: "same-origin",
