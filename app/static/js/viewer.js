@@ -29,7 +29,8 @@
     scale: 1,
     baseWidth: 0,     // 1페이지 크기 (scale 1 기준)
     baseRatio: 0,
-    width: 0
+    width: 0,
+    pageWidth: 0      // 모든 페이지의 표시 폭
   };
   var pages = [];            // pages[n-1] = { n, row, wrap, job, renderedScale }
   var visible = new Set();   // 지금 화면에 걸친 페이지 번호
@@ -120,14 +121,15 @@
     var job = p.job = { scale: state.scale, task: null };
     state.pdf.getPage(p.n).then(function (page) {
       if (p.job !== job) return;  // 그리기 전에 범위에서 벗어남
-      var vp = page.getViewport({ scale: job.scale });
+      // 모든 페이지를 같은 폭에 맞춘다 (가로 페이지도 슬롯 폭이 줄지 않게)
+      var vp = page.getViewport({ scale: state.pageWidth / page.getViewport({ scale: 1 }).width });
       var ratio = window.devicePixelRatio || 1;
       var canvas = document.createElement('canvas');
       canvas.width = Math.floor(vp.width * ratio);
       canvas.height = Math.floor(vp.height * ratio);
       canvas.style.width = Math.floor(vp.width) + 'px';
       canvas.style.height = Math.floor(vp.height) + 'px';
-      // shortcut: 자리는 1페이지 크기로 잡고 그릴 때 실제 크기로 고친다, 페이지 크기가 제각각인 PDF에서 스크롤이 튀면 전 페이지 크기를 미리 읽는 방식으로 교체
+      // shortcut: 행 높이는 1페이지 비율로 잡고 그릴 때 실제 높이로 고친다. Chrome은 스크롤 앵커링으로 보던 위치가 유지됨(가로·세로 혼합 PDF로 확인), Safari처럼 앵커링이 없는 브라우저에서 튀면 전 페이지 크기를 미리 읽는 방식으로 교체
       sizeRow(p, Math.floor(vp.width), Math.floor(vp.height));
       job.task = page.render({
         canvasContext: canvas.getContext('2d'),
@@ -181,7 +183,8 @@
     var inner = root.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     var w = Math.max(Math.floor(inner * PAGE_SHARE), MIN_PAGE_WIDTH);
     state.width = root.clientWidth;
-    state.scale = w / state.baseWidth;
+    state.pageWidth = w;
+    state.scale = w / state.baseWidth;  // 배치가 바뀌었는지 판단하는 값 (renderedScale과 비교)
     pages.forEach(function (p) { sizeRow(p, w, Math.floor(w * state.baseRatio)); });
   }
 

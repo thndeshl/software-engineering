@@ -148,8 +148,9 @@
         // 6. 메모 넘치는 슬롯
         V.goToPage(3); await wait(300);
         var s3 = document.querySelector('.memo-slot[data-page="3"][data-side="left"]');
-        ok('6 메모 40개 슬롯: 행 높이 유지, 슬롯 안 스크롤', s3.offsetHeight === row(3).offsetHeight && s3.scrollHeight > s3.clientHeight && row(3).offsetHeight === row(4).offsetHeight,
-          'slot=' + s3.offsetHeight + ' row3=' + row(3).offsetHeight + ' row4=' + row(4).offsetHeight + ' scrollH=' + s3.scrollHeight);
+        var page3H = row(3).querySelector('.page-canvas-wrap').offsetHeight;  // 행 높이 = 페이지 표시 높이 (메모 때문에 커지지 않음)
+        ok('6 메모 40개 슬롯: 행 높이 유지, 슬롯 안 스크롤', s3.offsetHeight === row(3).offsetHeight && s3.scrollHeight > s3.clientHeight && row(3).offsetHeight === page3H,
+          'slot=' + s3.offsetHeight + ' row3=' + row(3).offsetHeight + ' page3=' + page3H + ' scrollH=' + s3.scrollHeight);
 
         // 이전/다음 버튼
         c = log.change.length;
