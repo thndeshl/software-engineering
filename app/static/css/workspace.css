@@ -1,15 +1,12 @@
+/* 담당 C: 워크스페이스 — 페이지 행 일체형(B안), md 6-1 그림
+   헤더 nav(A 디자인) / #toolbar(.viewer-nav C · #search-box B) / #pdf-viewer 안에 .page-row 행 (좌 슬롯 · 페이지 · 우 슬롯)
+   색은 common.css 의 변수를 쓴다 */
+
+/* ── 헤더 nav 버튼 (A 디자인 유지) ───────────────────────── */
 .workspace-header-actions {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-
-.doc-badge-top {
-  background: rgba(255, 255, 255, 0.14);
-  padding: 5px 12px;
-  border-radius: 8px;
-  font-size: 0.86rem;
-  color: #FFF8F0;
 }
 
 .btn-memo-add {
@@ -27,57 +24,125 @@
   background-color: var(--accent-hover);
 }
 
-/* 3단 워크스페이스 레이아웃 */
-.workspace-grid {
+/* ── 레이아웃 ─────────────────────────────────────────── */
+/* 화면 높이 - 헤더 56px - .main-container 위아래 padding 32px×2 (common.css) */
+.workspace {
   max-width: 1380px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 280px 1fr 280px;
-  gap: 20px;
-  align-items: start;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: calc(100vh - 56px - 64px);
+  min-height: 400px;
+  background: #FFFFFF;
+  border: 1px solid var(--border-soft);
+  border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(78, 52, 46, 0.05);
+  overflow: hidden;
 }
 
-.memo-column {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.column-label {
+#toolbar {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border-soft);
   font-size: 0.85rem;
-  font-weight: 700;
   color: var(--text-muted);
 }
 
-.count-pill {
-  background: #EFE7DD;
-  color: var(--text-dark);
-  font-size: 0.75rem;
-  padding: 2px 7px;
-  border-radius: 999px;
+#search-box {
+  margin-left: auto;  /* 툴바 오른쪽 */
 }
 
+/* #toolbar 안 C 전용 영역 (viewer.js가 만듦) */
+.viewer-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewer-nav button {
+  background: var(--bg-cream);
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 0.82rem;
+  color: var(--text-dark);
+  cursor: pointer;
+}
+
+.viewer-nav button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.viewer-status {
+  min-width: 72px;
+  text-align: center;
+  font-weight: 600;
+  color: var(--text-dark);
+}
+
+/* 스크롤 컨테이너. 행 사이 간격(gap)은 viewer.js가 읽어서 쓴다 */
+#pdf-viewer {
+  position: relative;        /* viewer.js가 행의 offsetTop 기준으로 쓴다 */
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;  /* 스크롤바가 생길 때 폭이 바뀌어 다시 그리는 일 방지 */
+  padding: 20px;
+  background: #FFFCF8;
+  color: var(--text-muted);
+}
+
+/* 행 높이는 viewer.js가 페이지 표시 높이로 정한다 */
+.page-row {
+  flex: none;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);  /* 메모가 넘쳐도 행이 커지지 않게 */
+  column-gap: 16px;
+}
+
+.page-canvas-wrap {
+  background: #FFFFFF;
+  border: 1px solid var(--border-soft);
+  box-shadow: 0 6px 16px rgba(78, 52, 46, 0.08);
+}
+
+.page-canvas-wrap canvas {
+  display: block;
+}
+
+/* D가 채우는 메모 슬롯: 넘치면 슬롯 안에서만 세로 스크롤 */
+.memo-slot {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px;
+}
+
+.viewer-tail {
+  flex: none;
+}
+
+/* ── 메모 카드 (A 디자인 유지, D가 슬롯 안에서 사용) ──────── */
 .memo-card {
+  flex: none;
   border: 1px solid var(--border-soft);
   border-radius: 14px;
-  padding: 16px;
+  padding: 14px;
   box-shadow: 0 6px 16px rgba(78, 52, 46, 0.05);
+  color: var(--text-dark);
 }
 
-.memo-yellow {
-  background-color: #FFFDF0;
-}
-
-.memo-mint {
-  background-color: #F2FAF6;
-}
-
-.memo-white {
-  background-color: #FFFFFF;
-}
+.memo-yellow { background-color: #FFFDF0; }
+.memo-mint   { background-color: #F2FAF6; }
+.memo-white  { background-color: #FFFFFF; }
 
 .memo-time {
   font-size: 0.75rem;
@@ -93,84 +158,4 @@
 .memo-card p {
   font-size: 0.86rem;
   line-height: 1.5;
-  color: var(--text-dark);
-}
-
-/* 중앙 PDF 뷰어 영역 */
-.pdf-panel {
-  background: #FFFFFF;
-  border: 1px solid var(--border-soft);
-  border-radius: 16px;
-  padding: 20px 24px;
-  box-shadow: 0 8px 24px rgba(78, 52, 46, 0.05);
-  min-height: 620px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.pdf-toolbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--border-soft);
-  font-size: 0.85rem;
-  color: var(--text-muted);
-}
-
-.zoom-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.zoom-btn {
-  background: var(--bg-cream);
-  border: 1px solid var(--border-soft);
-  border-radius: 6px;
-  width: 26px;
-  height: 26px;
-  cursor: pointer;
-  color: var(--text-dark);
-}
-
-.pdf-canvas-placeholder {
-  flex: 1;
-  margin: 24px 0;
-  border: 1.5px dashed var(--border-soft);
-  border-radius: 12px;
-  background-color: #FFFCF8;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  padding: 32px;
-  color: var(--text-muted);
-  gap: 8px;
-}
-
-.pdf-pagination {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border-soft);
-  font-size: 0.85rem;
-}
-
-.page-pill {
-  background-color: var(--header-brown);
-  color: #FFFFFF;
-  padding: 3px 10px;
-  border-radius: 999px;
-  font-weight: 600;
-}
-
-@media (max-width: 1024px) {
-  .workspace-grid {
-    grid-template-columns: 1fr;
-  }
 }
