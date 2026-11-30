@@ -243,7 +243,8 @@
     showError('data-pdf-url 이 비어 있습니다.');
   } else {
     performance.mark('viewer-open-start');
-    pdfjsLib.getDocument(url).promise.then(function (pdf) {
+    // isEvalSupported: false — PDF.js 3.x의 CVE-2024-4367(조작된 글꼴로 JS 실행) 대응. 4.2.67 이상으로 올리면 필요 없음
+    pdfjsLib.getDocument({ url: url, isEvalSupported: false }).promise.then(function (pdf) {
       state.pdf = pdf;
       state.totalPages = pdf.numPages;
       return pdf.getPage(1);
