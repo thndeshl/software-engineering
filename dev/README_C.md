@@ -96,7 +96,7 @@ python -m http.server 8001
 ```
 
 - `http://localhost:8001/dev/viewer_test.html?pdf=large.pdf`
-- 자동 검사: `http://localhost:8001/dev/viewer_test.html?pdf=large.pdf&autotest=1` → 오른쪽 아래 패널과 콘솔에 PASS/FAIL (20페이지 이상 PDF 필요)
+- 자동 검사: `http://localhost:8001/dev/viewer_test.html?pdf=large.pdf&autotest=1` → 콘솔(F12 → Console)에 PASS/FAIL (20페이지 이상 PDF 필요)
 - PDF 다시 만들기: `python dev/make_sample_pdf.py 300 dev/large.pdf`
 
 콘솔 확인:
