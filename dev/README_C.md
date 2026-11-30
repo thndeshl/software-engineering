@@ -96,7 +96,7 @@ python -m http.server 8001
 ```
 
 - `http://localhost:8001/dev/viewer_test.html?pdf=large.pdf`
-- 자동 검사: `http://localhost:8001/dev/viewer_test.html?pdf=large.pdf&autotest=1` → 오른쪽 아래 패널과 콘솔에 PASS/FAIL (20페이지 이상 PDF 필요)
+- 자동 검사: `http://localhost:8001/dev/viewer_test.html?pdf=large.pdf&autotest=1` → 콘솔(F12 → Console)에 PASS/FAIL (20페이지 이상 PDF 필요)
 - PDF 다시 만들기: `python dev/make_sample_pdf.py 300 dev/large.pdf`
 
 콘솔 확인:
@@ -117,10 +117,29 @@ PudinViewer.goToPage(999);                               // false, 무시됨
 ## 남은 일
 
 1. **D·B 스크립트 연결**: `memo.js`(D), `search.js`(B)가 생기면 `workspace.html`의 `scripts` 블록에서 `viewer.js`보다 위에 넣습니다.
-2. **B `/file` 완성 후**: 실제 문서로 열어 봅니다. 지금은 `/api/documents/{id}/file`이 없어 "문서를 찾을 수 없습니다."가 표시됩니다. 비로그인 접근은 A의 `pages.py`가 화면 단계에서 `/login`으로 보냅니다.
-3. **401/403 문구**: `/file`이 401/403을 돌려줄 때 문구가 맞는지 확인합니다.
+2. ~~B `/file` 연결, 401/403 문구~~ → 완료 (아래 "B `/file` 연동 확인"). B의 PR #4가 main에 머지되면 실제 화면에서 바로 동작합니다.
 4. **실제 브라우저 창 확인**: 지금까지 헤드리스 Chrome으로만 확인했습니다. Chrome·Edge에서 직접 스크롤해 끊김이 없는지 봅니다.
 5. **Phase 3**: 이미지가 많은 실제 강의자료 PDF로 `/file`을 거쳐 1초 기준을 측정합니다. `viewer.js`가 `performance.mark('viewer-open-start')`, `performance.mark('viewer-page-rendered', {detail: {page}})`를 남깁니다.
+
+## B `/file` 연동 확인 (2026-11-30, PR #4를 임시로 합쳐 헤드리스 Chrome으로 확인)
+
+| 상황 | `/file` 응답 | 화면 |
+|---|---|---|
+| 업로드한 300쪽 PDF 열기 | 200 | `1 / 300`, 1페이지 표시까지 356~539ms (페이지 접속부터, 1초 기준 ✅) |
+| 업로드한 5쪽 PDF 열기 | 200 | `1 / 5`, 338ms |
+| 없는 문서 (`/workspace/999`) | 404 | 문서를 찾을 수 없습니다. |
+| 다른 사용자의 문서 | 404 | 문서를 찾을 수 없습니다. (B의 API는 403 대신 404를 씀) |
+| `/file` 요청에 로그인 쿠키 없음 | 401 | 로그인이 필요하거나 권한이 없는 문서입니다. |
+
+- `/file`은 `access_token` 쿠키로 인증합니다. PDF.js는 같은 사이트 요청에 쿠키를 자동으로 보내므로 `viewer.js`는 고칠 것이 없었습니다.
+
+## 페이지 크기가 섞인 PDF (2026-11-30 확인)
+
+세로 A4 사이에 3쪽마다 가로 페이지를 넣은 60쪽 PDF로 확인했습니다.
+
+- **모든 페이지를 같은 폭으로 그립니다.** 처음에는 가로 페이지가 더 넓게 그려져 그 행의 메모 슬롯이 좁아졌습니다(1400px 창에서 314 → 177px). 지금은 페이지마다 폭에 맞춰 배율을 정해 슬롯 폭이 일정합니다.
+- **스크롤 튐 없음 (Chrome):** `goToPage` 후 위쪽 행이 그려지며 높이가 바뀌어도 보던 행 위치가 그대로입니다(0px). 브라우저의 스크롤 앵커링 덕분입니다. Safari처럼 앵커링이 없는 브라우저는 확인하지 않았습니다 (`viewer.js`의 `shortcut:` 주석).
+- 자동 검사 16항목도 이 PDF로 모두 통과합니다. 같은 PDF는 `make_sample_pdf.py`로 만든 뒤 MediaBox를 바꿔 만들었고, 저장소에는 넣지 않았습니다.
 
 ## 열기 실패 시 메시지
 
@@ -133,7 +152,7 @@ PudinViewer.goToPage(999);                               // false, 무시됨
 
 ## 알려진 한계
 
-- 행 크기를 1페이지 크기로 먼저 잡고 그릴 때 실제 크기로 고칩니다. 페이지 크기가 섞인 PDF에서는 그리는 순간 스크롤이 조금 튈 수 있습니다 (`viewer.js`의 `shortcut:` 주석).
+- 행 높이를 1페이지 비율로 먼저 잡고 그릴 때 실제 높이로 고칩니다. Chrome에서는 튀지 않지만, 스크롤 앵커링이 없는 브라우저(Safari)에서는 그리는 순간 스크롤이 조금 튈 수 있습니다 (`viewer.js`의 `shortcut:` 주석).
 - 마지막 페이지도 화면 위로 올릴 수 있도록 맨 아래에 여백(`.viewer-tail`)이 있습니다.
 - cdnjs에 연결되어 있어야 PDF.js가 로드됩니다.
 - 범위 밖 기능(확대/축소, 키보드 이동, PDF 본문 검색)은 만들지 않았습니다.
