@@ -4,8 +4,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from app.database import Base, engine
-from app.models import user, document, category
-from app.routers import auth, documents, pages, users
+from app.models import user, document, category, memo
+from app.routers import auth, documents, memos, pages, users
 
 Base.metadata.create_all(bind=engine)
 
@@ -15,6 +15,7 @@ SECRET_KEY = os.getenv("SECRET_KEY", "pudin-secret-key")
 
 app.include_router(auth.router)
 app.include_router(documents.router)
+app.include_router(memos.router)
 app.include_router(pages.router)
 app.include_router(users.router)
 
