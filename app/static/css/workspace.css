@@ -130,6 +130,17 @@
   flex: none;
 }
 
+/* 다크 테마 (common.css의 html[data-theme="dark"]와 같은 톤).
+   PDF 페이지와 메모 카드는 밝은 그대로 둔다 */
+html[data-theme="dark"] .workspace {
+  background: #473A3F;
+  box-shadow: 0 8px 24px rgba(24, 16, 20, 0.2);
+}
+
+html[data-theme="dark"] #pdf-viewer {
+  background: var(--bg-cream);
+}
+
 /* ── 메모 카드 (A 디자인 유지, D가 슬롯 안에서 사용) ──────── */
 .memo-card {
   flex: none;
@@ -146,7 +157,7 @@
 
 .memo-time {
   font-size: 0.75rem;
-  color: var(--text-muted);
+  color: #795548;  /* 카드는 다크 테마에서도 밝으므로 테마 변수 대신 고정 (밝은 테마의 --text-muted) */
   margin-bottom: 6px;
 }
 

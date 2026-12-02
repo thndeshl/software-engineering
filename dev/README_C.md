@@ -116,10 +116,23 @@ PudinViewer.goToPage(999);                               // false, 무시됨
 
 ## 남은 일
 
-1. **D·B 스크립트 연결**: `memo.js`(D), `search.js`(B)가 생기면 `workspace.html`의 `scripts` 블록에서 `viewer.js`보다 위에 넣습니다.
-2. ~~B `/file` 연결, 401/403 문구~~ → 완료 (아래 "B `/file` 연동 확인"). B의 PR #4가 main에 머지되면 실제 화면에서 바로 동작합니다.
+1. **B 스크립트 연결**: `search.js`(B)가 생기면 `workspace.html`의 `scripts` 블록에서 `viewer.js`보다 위에 넣습니다. (`memo.js`는 D가 연결 완료)
+2. ~~B `/file` 연결, 401/403 문구~~ → 완료 (아래 "B `/file` 연동 확인").
+3. ~~D 메모 UI가 붙은 레이아웃, 다크 테마~~ → 완료 (아래 "D 메모 UI · 다크 테마 확인").
 4. **실제 브라우저 창 확인**: 지금까지 헤드리스 Chrome으로만 확인했습니다. Chrome·Edge에서 직접 스크롤해 끊김이 없는지 봅니다.
 5. **Phase 3**: 이미지가 많은 실제 강의자료 PDF로 `/file`을 거쳐 1초 기준을 측정합니다. `viewer.js`가 `performance.mark('viewer-open-start')`, `performance.mark('viewer-page-rendered', {detail: {page}})`를 남깁니다.
+
+## D 메모 UI · 다크 테마 확인 (2026-12-02, `feat/phase2-prep` 기준, 헤드리스 Chrome 1400×900)
+
+| 확인 | 결과 |
+|---|---|
+| 메모 15개 슬롯 | 행 높이 = 페이지 높이(897px) 유지, 슬롯 안에서만 스크롤 |
+| 카드 편집 시 서식 줄 | 슬롯 폭(287px) 안에 들어감, 가로 넘침 없음 |
+| 카드 클릭(편집 시작) · 헤더 `+ 메모 추가` | `#pdf-viewer` 스크롤 변화 0px, 현재 페이지 그대로 |
+| 다크 테마 | `.workspace`·`#pdf-viewer` 배경을 common.css 다크 톤으로 바꿈. PDF 페이지와 메모 카드는 밝은 그대로 |
+
+- `.memo-time`(카드 날짜)은 `--text-muted`를 쓰면 다크 테마에서 밝은 카드 위에 밝은 글자가 되어 안 보였습니다. 밝은 테마 값(`#795548`)으로 고정했습니다.
+- 행이 화면보다 높으면(세로 PDF를 넓은 창에서 볼 때) 슬롯 아래쪽 메모를 보려면 `#pdf-viewer`도 내려야 합니다. B안 구조상 정상입니다.
 
 ## B `/file` 연동 확인 (2026-11-30, PR #4를 임시로 합쳐 헤드리스 Chrome으로 확인)
 
