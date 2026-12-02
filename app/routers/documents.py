@@ -1,3 +1,5 @@
+from app.models.category import Category
+from app.schemas.category import CategoryAssign
 import uuid
 from pathlib import Path
 
@@ -5,6 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.models.memo import Memo
 from app.database import get_db
 from app.deps import get_current_user
 from app.models.document import Document
@@ -154,3 +157,85 @@ def get_document_file(
         media_type="application/pdf",
         filename=document.title + ".pdf"
     )
+
+# PDF 문서 카테고리 지정 및 변경
+@router.patch("/{document_id}")
+def assign_document_category(
+    document_id: int,
+    data: CategoryAssign,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    document = db.query(Document).filter(
+        Document.id == document_id,
+        Document.user_id == current_user.id
+    ).first()
+
+    if not document:
+        raise HTTPException(status_code=404, detail="문서를 찾을 수 없습니다.")
+
+    category = db.query(Category).filter(
+        Category.id == data.category_id,
+        Category.user_id == current_user.id
+    ).first()
+
+    if not category:
+        raise HTTPException(status_code=404, detail="카테고리를 찾을 수 없습니다.")
+
+    document.category_id = category.id
+    db.commit()
+    db.refresh(document)
+
+    return {
+        "message": "문서 카테고리가 변경되었습니다.",
+        "document_id": document.id,
+        "category_id": document.category_id
+    }
+
+# PDF 문서 삭제
+@router.delete("/{document_id}")
+def delete_document(
+    document_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    # 로그인한 사용자의 문서인지 확인
+    document = db.query(Document).filter(
+        Document.id == document_id,
+        Document.user_id == current_user.id
+    ).first()
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="문서를 찾을 수 없습니다."
+        )
+
+    file_path = Path(document.file_path)
+
+    try:
+        # 해당 문서에 연결된 메모 먼저 삭제
+        db.query(Memo).filter(
+            Memo.document_id == document_id,
+            Memo.user_id == current_user.id
+        ).delete(synchronize_session=False)
+
+        # 문서 DB 정보 삭제
+        db.delete(document)
+        db.commit()
+
+        # 실제 PDF 파일 삭제
+        if file_path.exists():
+            file_path.unlink()
+
+        return {
+            "message": "문서가 삭제되었습니다.",
+            "document_id": document_id
+        }
+
+    except Exception:
+        db.rollback()
+        raise HTTPException(
+            status_code=500,
+            detail="문서 삭제에 실패했습니다."
+        )

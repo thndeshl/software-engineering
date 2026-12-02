@@ -1,0 +1,157 @@
+/* 담당 D: 메모 카드 (.memo-card · .memo-yellow 등 기본 모양은 workspace.css의 A 디자인)
+   여기에는 편집 기능에 필요한 부분만 더한다 */
+
+/* 카드 배경은 밝은 색이라 다크 테마에서도 글자는 어둡게 */
+.memo-card {
+  color: #3E2723;
+  padding: 10px 12px;
+}
+
+.memo-pink { background-color: #FFF1F3; }
+.memo-sky  { background-color: #EEF6FD; }
+
+.memo-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.memo-head .memo-time {
+  margin-bottom: 0;
+}
+
+.memo-status {
+  font-size: 0.7rem;
+  color: #A1887F;
+  margin-left: auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.memo-status.is-error {
+  color: #C62828;
+}
+
+.memo-icon-btn {
+  flex: none;
+  border: 1px solid #E6DDD3;
+  background: rgba(255, 255, 255, 0.7);
+  color: #795548;
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+
+.memo-icon-btn:hover {
+  background: #FFFFFF;
+  color: #3E2723;
+}
+
+.memo-delete:hover {
+  color: #C62828;
+  border-color: #EF9A9A;
+}
+
+/* 본문 */
+.memo-body {
+  min-height: 2.4em;
+  line-height: 1.5;
+  outline: none;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.memo-body:empty::before {
+  content: attr(data-placeholder);
+  color: #BCAAA4;
+}
+
+.memo-body mark {
+  background-color: #FFF176;
+  color: inherit;
+  padding: 0 1px;
+}
+
+.memo-card[data-font="sans"]  .memo-body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
+.memo-card[data-font="serif"] .memo-body { font-family: "Batang", "AppleMyungjo", "Noto Serif KR", serif; }
+.memo-card[data-font="mono"]  .memo-body { font-family: "D2Coding", "Consolas", "Menlo", monospace; }
+
+/* 서식 줄: 카드를 편집하는 동안만 보인다 */
+.memo-tools {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #E6DDD3;
+}
+
+.memo-card:focus-within .memo-tools {
+  display: flex;
+}
+
+.memo-card:focus-within {
+  border-color: #D37A3B;
+}
+
+.memo-colors {
+  display: flex;
+  gap: 4px;
+}
+
+.memo-color-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 1px solid #D7CCC8;
+  cursor: pointer;
+  padding: 0;
+}
+
+.memo-color-dot[aria-pressed="true"] {
+  outline: 2px solid #D37A3B;
+  outline-offset: 1px;
+}
+
+.memo-select {
+  border: 1px solid #E6DDD3;
+  border-radius: 6px;
+  background: #FFFFFF;
+  color: #3E2723;
+  font-size: 0.72rem;
+  padding: 2px 4px;
+  max-width: 100%;
+}
+
+.memo-mark-btn {
+  background: #FFF59D;
+}
+
+/* 슬롯 맨 아래 [+ 메모] (마우스를 올렸을 때 진하게) */
+.memo-slot-add {
+  flex: none;
+  align-self: stretch;
+  border: 1px dashed transparent;
+  background: transparent;
+  color: transparent;
+  border-radius: 10px;
+  padding: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.memo-slot:hover .memo-slot-add,
+.memo-slot-add:focus-visible {
+  border-color: #D7CCC8;
+  color: #A1887F;
+}
+
+.memo-slot-add:hover {
+  background: rgba(211, 122, 59, 0.06);
+  color: #D37A3B;
+  border-color: #D37A3B;
+}
