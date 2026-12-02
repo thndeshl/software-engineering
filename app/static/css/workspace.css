@@ -205,3 +205,80 @@ html[data-theme="dark"] #pdf-viewer {
   min-width: 0;
   box-sizing: border-box;
 }
+
+/* ── 메모 검색창 (B, 대시보드 .memo-search와 같은 색) ──────── */
+#search-box {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+#memo-search-input {
+  width: 220px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #e5d8ca;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #59483b;
+  outline: none;
+}
+
+#memo-search-btn {
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 8px;
+  background: #8b6952;
+  color: #FFFFFF;
+  cursor: pointer;
+}
+
+/* 결과는 검색창 아래 펼침 목록 (툴바 높이를 바꾸지 않게) */
+#memo-search-results {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  width: 320px;
+  max-height: 360px;
+  overflow-y: auto;
+  background: #fffdfb;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(78, 52, 46, 0.15);
+  color: #857568;
+}
+
+#memo-search-results:not(:empty) {
+  border: 1px solid #eadfd5;
+  padding: 8px;
+}
+
+#memo-search-results .memo-search-result {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  text-align: left;
+  background: #FFFFFF;
+  border: 1px solid #eadfd5;
+  border-radius: 9px;
+  cursor: pointer;
+  color: #59483b;
+  font: inherit;
+}
+
+#memo-search-results .memo-search-result:first-child {
+  margin-top: 0;
+}
+
+#memo-search-results .memo-search-result:hover {
+  background: #f8f1eb;
+}
+
+#memo-search-results .memo-search-result p {
+  margin: 6px 0 0;
+  color: #857568;
+  font-size: 0.8rem;
+}
