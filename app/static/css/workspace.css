@@ -170,3 +170,38 @@ html[data-theme="dark"] #pdf-viewer {
   font-size: 0.86rem;
   line-height: 1.5;
 }
+
+/* PDF 중앙 정렬 및 양쪽 메모 영역 확보 */
+#pdf-viewer {
+  width: 100%;
+  box-sizing: border-box;
+  align-items: stretch;
+}
+
+.page-row {
+  width: 100%;
+  box-sizing: border-box;
+
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr);
+  column-gap: 20px;
+  align-items: stretch;
+}
+
+.page-canvas-wrap {
+  justify-self: center;
+  align-self: start;
+  max-width: 100%;
+}
+
+.page-canvas-wrap canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.memo-slot {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}

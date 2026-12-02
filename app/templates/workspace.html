@@ -19,7 +19,11 @@
 <div class="workspace">
   <!-- 맨 앞에 viewer.js가 이전/다음(.viewer-nav)을 넣는다 -->
   <div id="toolbar">
-    <div id="search-box"></div>  <!-- B가 채움 -->
+    <div id="search-box">  <!-- 담당 B: 메모 검색 -->
+      <input type="text" id="memo-search-input" placeholder="현재 PDF의 메모 검색" />
+      <button type="button" id="memo-search-btn">검색</button>
+      <div id="memo-search-results"></div>
+    </div>
   </div>
   <!-- 스크롤 컨테이너: viewer.js가 페이지마다 .page-row(좌 슬롯 · 페이지 · 우 슬롯)를 만든다 -->
   <div id="pdf-viewer"
@@ -33,5 +37,6 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <!-- memo.js(D), search.js(B)는 viewer.js보다 먼저 넣는다 (첫 이벤트를 받기 위해) -->
 <script src="/static/js/memo.js"></script>
+<script src="/static/js/search.js"></script>
 <script src="/static/js/viewer.js"></script>
 {% endblock %}

@@ -5,7 +5,7 @@ from fastapi.templating import Jinja2Templates
 
 from app.database import Base, engine
 from app.models import user, document, category, memo
-from app.routers import auth, documents, memos, pages, users
+from app.routers import auth, categories, documents, memos, pages, search, users
 
 Base.metadata.create_all(bind=engine)
 
@@ -18,6 +18,8 @@ app.include_router(documents.router)
 app.include_router(memos.router)
 app.include_router(pages.router)
 app.include_router(users.router)
+app.include_router(search.router)
+app.include_router(categories.router)
 
 app.mount("/static", StaticFiles(directory="app/static"), name="static")
 templates = Jinja2Templates(directory="app/templates")

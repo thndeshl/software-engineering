@@ -2,7 +2,7 @@
 {% block title %}내 문서함 - Pudin{% endblock %}
 
 {% block head %}
-<link rel="stylesheet" href="/static/css/dashboard.css" />
+<link rel="stylesheet" href="/static/css/dashboard.css?v=2" />
 {% endblock %}
 
 {% block nav %}
@@ -15,41 +15,76 @@
 <div class="dashboard-layout">
   <aside class="sidebar-card">
     <div class="sidebar-title">문서 분류</div>
-    <ul class="filter-list">
-      <li><button type="button" class="filter-btn active" data-category="전체 문서">전체 문서</button></li>
-      <li><button type="button" class="filter-btn" data-category="강의 자료">강의 자료</button></li>
-      <li><button type="button" class="filter-btn" data-category="읽기 목록">읽기 목록</button></li>
+
+    <ul class="filter-list" id="category-list">
+      <li>
+        <button type="button" class="filter-btn active" data-category-id="all">
+          전체 문서
+        </button>
+      </li>
     </ul>
+
+    <div class="category-create">
+      <input
+        type="text"
+        id="category-name-input"
+        placeholder="새 카테고리 이름"
+        maxlength="100"
+      />
+      <button type="button" id="add-category-btn">+ 추가</button>
+    </div>
   </aside>
 
   <section class="dashboard-main">
     <div class="dashboard-header">
       <div>
         <h1>내 문서함</h1>
-        <p class="dashboard-sub">{{ user.nickname }}님, 공부할 PDF를 골라 메모를 시작해 봐!</p>
+        <p class="dashboard-sub">
+          {{ user.nickname }}님, 공부할 PDF를 골라 메모를 시작해 봐!
+        </p>
       </div>
-      <div>
-        <input type="file" id="pdf-file-input" accept="application/pdf,.pdf" style="display: none;" />
-        <button type="button" id="upload-pdf-btn" class="btn-upload">+ PDF 업로드</button>
-      </div>
+
+      <button type="button" id="upload-pdf-btn" class="btn-upload">
+        + PDF 업로드
+      </button>
+
+      <input
+        type="file"
+        id="pdf-file-input"
+        accept=".pdf,application/pdf"
+        hidden
+      />
     </div>
 
-    <div id="doc-list" class="doc-grid"></div>
+    <p id="dashboard-message" role="status"></p>
+
+<div class="memo-search">
+  <h2>메모 검색</h2>
+  <div class="memo-search-input">
+    <input
+      type="text"
+      id="memo-search-input"
+      placeholder="메모 내 키워드를 검색해 보세요."
+    />
+    <button type="button" id="memo-search-btn">검색</button>
+  </div>
+  <div id="memo-search-results"></div>
+</div>
+
+
+    <div id="doc-list" class="doc-grid">
+      <p>문서 목록을 불러오는 중입니다.</p>
+    </div>
   </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/js/auth.js"></script>
+<!-- 담당 A: 다크모드 버튼 (문서 목록·업로드·분류는 B의 dashboard.js) -->
 <script>
 (() => {
-  const docListEl = document.getElementById("doc-list");
-  const uploadBtn = document.getElementById("upload-pdf-btn");
-  const fileInput = document.getElementById("pdf-file-input");
-  const filterBtns = Array.from(document.querySelectorAll(".filter-btn"));
   const themeBtn = document.getElementById("theme-toggle-btn");
-
-  let currentCategory = "전체 문서";
 
   function syncThemeButton(theme) {
     const isDark = theme === "dark";
@@ -95,178 +130,8 @@
       }
     });
   }
-
-  function formatDate(isoStr) {
-    if (!isoStr) return "";
-    const date = new Date(isoStr);
-    if (Number.isNaN(date.getTime())) return "";
-    return date.toLocaleDateString("ko-KR", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  }
-
-  function createCardElement(badgeText, titleText, metaText, openHref) {
-    const article = document.createElement("article");
-    article.className = "doc-card";
-
-    const topDiv = document.createElement("div");
-
-    const badge = document.createElement("span");
-    badge.className = "doc-badge";
-    badge.textContent = badgeText;
-
-    const title = document.createElement("h2");
-    title.className = "doc-title";
-    title.textContent = titleText;
-
-    const meta = document.createElement("p");
-    meta.className = "doc-meta";
-    meta.textContent = metaText;
-
-    topDiv.appendChild(badge);
-    topDiv.appendChild(title);
-    topDiv.appendChild(meta);
-    article.appendChild(topDiv);
-
-    if (openHref) {
-      const actionsDiv = document.createElement("div");
-      actionsDiv.className = "doc-actions";
-
-      const link = document.createElement("a");
-      link.href = openHref;
-      link.className = "btn-open";
-      link.textContent = "열기";
-
-      actionsDiv.appendChild(link);
-      article.appendChild(actionsDiv);
-    }
-
-    return article;
-  }
-
-  function renderEmptyState(message) {
-    if (!docListEl) return;
-    docListEl.replaceChildren(
-      createCardElement(
-        currentCategory,
-        message,
-        "오른쪽 위 '+ PDF 업로드' 버튼으로 PDF를 추가해 봐!",
-        null
-      )
-    );
-  }
-
-  function renderDocuments(docs) {
-    if (!docListEl) return;
-    if (!Array.isArray(docs) || docs.length === 0) {
-      renderEmptyState("아직 등록된 문서가 없어요");
-      return;
-    }
-
-    const cards = docs.map((doc) => {
-      const createdText = formatDate(doc.uploaded_at || doc.created_at);
-      const pageText = typeof doc.total_pages === "number" ? `${doc.total_pages}쪽` : "";
-      const metaParts = [createdText ? "등록일 " + createdText : "", pageText].filter(Boolean);
-      const metaText = metaParts.length > 0 ? metaParts.join(" · ") : "PDF 문서";
-      const href = "/workspace/" + encodeURIComponent(doc.id);
-      return createCardElement(
-        doc.category || currentCategory || "PDF",
-        doc.title || "제목 없는 문서",
-        metaText,
-        href
-      );
-    });
-
-    docListEl.replaceChildren(...cards);
-  }
-
-  async function fetchDocuments() {
-    const res = await fetch("/api/documents", { credentials: "same-origin" });
-    if (res.status === 401) {
-      window.location.href = "/login";
-      return;
-    }
-    if (!res.ok) {
-      renderEmptyState("문서 목록을 불러오지 못했어요");
-      return;
-    }
-
-    const data = await res.json();
-    const docs = Array.isArray(data) ? data : (data.documents || []);
-    renderDocuments(docs);
-  }
-
-  async function handleFileUpload(file) {
-    if (!file) return;
-
-    const formData = new FormData();
-    formData.append("file", file);
-
-    const originalLabel = uploadBtn ? uploadBtn.textContent : "+ PDF 업로드";
-    if (uploadBtn) {
-      uploadBtn.disabled = true;
-      uploadBtn.textContent = "업로드 중...";
-    }
-
-    try {
-      const res = await fetch("/api/documents", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-      });
-
-      if (res.status === 401) {
-        window.location.href = "/login";
-        return;
-      }
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        alert(data.detail || "PDF 업로드에 실패했어요.");
-        return;
-      }
-
-      await fetchDocuments();
-    } catch (err) {
-      alert("업로드 중 네트워크 오류가 발생했어요.");
-    } finally {
-      if (uploadBtn) {
-        uploadBtn.disabled = false;
-        uploadBtn.textContent = originalLabel;
-      }
-      if (fileInput) {
-        fileInput.value = "";
-      }
-    }
-  }
-
-  filterBtns.forEach((btn) => {
-    btn.addEventListener("click", async () => {
-      filterBtns.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
-      currentCategory = btn.dataset.category || btn.textContent.trim() || "전체 문서";
-      await fetchDocuments();
-    });
-  });
-
-  if (uploadBtn) {
-    uploadBtn.addEventListener("click", () => {
-      if (fileInput) {
-        fileInput.click();
-      }
-    });
-  }
-
-  if (fileInput) {
-    fileInput.addEventListener("change", async (e) => {
-      const file = e.target.files && e.target.files[0];
-      await handleFileUpload(file);
-    });
-  }
-
-  fetchDocuments();
 })();
 </script>
+<script src="/static/js/dashboard.js"></script>
+<script src="/static/js/search.js"></script>
 {% endblock %}

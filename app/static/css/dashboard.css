@@ -161,3 +161,230 @@
     grid-template-columns: 1fr;
   }
 }
+
+.btn-delete {
+    padding: 8px 14px;
+    border: 1px solid #d8c7bd;
+    border-radius: 8px;
+    background: white;
+    color: #9b5142;
+    cursor: pointer;
+    font-size: 14px;
+}
+
+.btn-delete:hover {
+    background: #f9eae5;
+}
+
+.btn-delete:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+
+.category-create {
+  display: flex;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.category-create input {
+  min-width: 0;
+  width: 100%;
+  padding: 8px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+.category-create button {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: #8b735e;
+  color: white;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.category-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.category-item .filter-btn {
+  flex: 1;
+  text-align: left;
+}
+
+.category-delete-btn {
+  border: none;
+  background: transparent;
+  color: #a66;
+  cursor: pointer;
+  font-size: 18px;
+  padding: 4px 8px;
+}
+
+.document-category-select {
+  margin-top: 10px;
+  padding: 7px 10px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  background: white;
+  max-width: 100%;
+}
+
+
+/* 카테고리 추가 영역 */
+.category-create {
+  display: flex !important;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  width: 100%;
+}
+
+.category-create input {
+  flex: 1;
+  min-width: 0;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #e5d8ca;
+  border-radius: 9px;
+  background: #fffdfb;
+  color: #59483b;
+  font-size: 13px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.category-create input:focus {
+  border-color: #ad8265;
+  box-shadow: 0 0 0 3px rgba(173, 130, 101, 0.12);
+}
+
+.category-create button {
+  height: 40px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 9px;
+  background: #8b6952;
+  color: white;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.category-create button:hover {
+  background: #70513e;
+  transform: translateY(-1px);
+}
+
+.category-create button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 카테고리 이름 + 삭제 버튼 */
+.category-item {
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.category-item .filter-btn {
+  flex: 1;
+  min-width: 0;
+  width: auto !important;
+  text-align: left;
+}
+
+/* 카테고리 삭제 버튼 */
+.category-delete-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: #a58b78;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.category-delete-btn:hover {
+  background: #f6e5dc;
+  color: #b45e4d;
+}
+
+
+.memo-search {
+    margin: 24px 0;
+    padding: 20px;
+    background: #fffdfb;
+    border: 1px solid #eadfd5;
+    border-radius: 14px;
+}
+
+.memo-search h2 {
+    margin: 0 0 14px;
+    font-size: 18px;
+    color: #59483b;
+}
+
+.memo-search-input {
+    display: flex;
+    gap: 8px;
+}
+
+.memo-search-input input {
+    flex: 1;
+    min-width: 0;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid #e5d8ca;
+    border-radius: 8px;
+    outline: none;
+}
+
+.memo-search-input button {
+    padding: 0 20px;
+    border: none;
+    border-radius: 8px;
+    background: #8b6952;
+    color: white;
+    cursor: pointer;
+}
+
+.memo-search-result {
+    display: block;
+    width: 100%;
+    margin-top: 10px;
+    padding: 14px;
+    text-align: left;
+    background: white;
+    border: 1px solid #eadfd5;
+    border-radius: 9px;
+    cursor: pointer;
+    color: #59483b;
+}
+
+.memo-search-result:hover {
+    background: #f8f1eb;
+}
+
+.memo-search-result p {
+    margin: 8px 0 0;
+    color: #857568;
+    font-size: 13px;
+}
