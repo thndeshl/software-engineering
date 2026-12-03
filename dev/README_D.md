@@ -45,8 +45,8 @@
 ## 화면 (`app/static/js/memo.js`, `app/static/css/memo.css`)
 
 - `pudin:pagesready` 때 문서 전체 메모를 불러 `.memo-slot[data-page][data-side]`에 `.memo-card .memo-{색}` 카드로 넣습니다.
-- 추가: 슬롯에 마우스를 올리면 보이는 `+ 메모`, 단축키 `Alt + M`은 현재 페이지(`PudinViewer.getCurrentPage()`)에 직전에 메모를 만든 쪽(처음엔 오른쪽, localStorage `pudin_memo_side`).
-- 이동: 카드 왼쪽 위 손잡이(⠿)를 끌어 좌우·위아래·다른 페이지로 옮깁니다.
+- 추가: 슬롯에 마우스를 올리면 보이는 `+ 메모`, 단축키 `Alt + M`은 현재 페이지(`PudinViewer.getCurrentPage()`)에 마지막으로 작업(생성·입력·이동)한 메모의 쪽(처음엔 오른쪽, localStorage `pudin_memo_side`).
+- 이동: 카드 윗줄(삭제 버튼 제외)을 끌어 좌우·위아래·다른 페이지로 옮깁니다.
 - 본문이 200px를 넘으면 접고 `더보기`/`접기` (편집 중에는 전부 보임). 작성일은 카드 아래에 작게, 도구줄 `날짜 숨기기`로 감춤(localStorage `pudin_memo_date`).
 - 수정: 카드 본문을 바로 편집, 입력을 멈추고 1초 뒤 자동 저장(칸을 벗어날 때, 페이지를 떠날 때도 저장).
 - 카드를 편집하는 동안 색상·글씨체·크기·형광펜·이미지 줄이 보입니다. 형광펜은 글자를 드래그한 뒤 색(5종)을 누르면 그 글자만 칠하고(`<mark class="hl-색">`, 글자 조각마다 따로 감쌈), `지우기`로 지웁니다. 칠한 뒤 이어서 치는 글자는 형광펜 밖에 써집니다.

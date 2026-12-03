@@ -34,7 +34,7 @@
   var COLLAPSE_HEIGHT = 200;   // 본문이 이보다 길면 접고 [더보기] (px)
   var MAX_IMAGE_SIZE = 5 * 1024 * 1024;
   var ZWSP = '\u200b';        // 형광펜 밖으로 커서를 빼낼 때 쓰는 보이지 않는 글자 (서버가 저장 때 지움)
-  var SIDE_KEY = 'pudin_memo_side';   // 직전에 메모를 만든 쪽 (단축키용)
+  var SIDE_KEY = 'pudin_memo_side';   // 마지막으로 작업한 메모의 쪽 (단축키용)
   var DATE_KEY = 'pudin_memo_date';   // 'hidden'이면 메모 날짜 숨김
 
   var documentId = null;
@@ -115,8 +115,8 @@
 
     // 윗줄: 옮기기 손잡이 · 저장 상태 · 삭제 (작성일은 맨 아래에 작게)
     var head = h('div', 'memo-head');
+    head.title = '끌어서 위치·순서 바꾸기';
     var handle = h('span', 'memo-handle', '⠿');
-    handle.title = '끌어서 위치·순서 바꾸기';
     var status = h('span', 'memo-status');
     var del = h('button', 'memo-icon-btn memo-delete', '삭제');
     del.type = 'button';
@@ -207,7 +207,7 @@
     body.addEventListener('load', function () { updateCollapse(c); }, true);  // 이미지 로드 후 길이 다시 재기
     more.addEventListener('mousedown', function (e) { e.preventDefault(); });
     more.addEventListener('click', function () { c.expanded = !c.expanded; updateCollapse(c); });
-    card.addEventListener('focusin', function () { updateCollapse(c); });
+    card.addEventListener('focusin', function () { updateCollapse(c); rememberSide(c.memo.side); });
     card.addEventListener('focusout', function () { setTimeout(function () { updateCollapse(c); }, 0); });
     imgBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
     imgBtn.addEventListener('click', function () { c.savedRange = currentRange(c); imgInput.click(); });
@@ -219,9 +219,12 @@
       // mousedown에서 막아야 본문의 글자 선택이 풀리지 않는다
       b.addEventListener('mousedown', function (e) { e.preventDefault(); });
     });
-    // 드래그: 손잡이를 잡았을 때만 카드를 끌 수 있다 (본문 글자 선택과 겹치지 않게)
-    handle.addEventListener('mousedown', function () { card.draggable = true; });
-    handle.addEventListener('mouseup', function () { card.draggable = false; });
+    // 드래그: 윗줄(삭제 버튼 제외)을 잡았을 때만 카드를 끌 수 있다 (본문 글자 선택과 겹치지 않게)
+    head.addEventListener('mousedown', function (e) {
+      if (e.button !== 0 || e.target.closest('.memo-delete')) return;
+      card.draggable = true;
+      document.addEventListener('mouseup', function () { card.draggable = false; }, { once: true });
+    });
     card.addEventListener('dragstart', function (e) { onDragStart(c, e); });
     card.addEventListener('dragend', function () { onDragEnd(); });
     del.addEventListener('click', function () { deleteMemo(c); });
@@ -503,6 +506,7 @@
       .then(function () {
         c.memo.page_no = page;
         c.memo.side = side;
+        rememberSide(side);
         if (!c.dirty) setStatus(c, '저장됨');
       })
       .catch(function (err) { setStatus(c, '이동 저장 실패: ' + err.message, true); });
@@ -558,7 +562,7 @@
 
   function createMemo(page, side) {
     if (!documentId || !page) return;
-    try { localStorage.setItem(SIDE_KEY, side); } catch (e) { /* 저장 못 해도 동작 */ }
+    rememberSide(side);
     return api('POST', '/api/documents/' + documentId + '/memos', { page_no: page, side: side, content: '' })
       .then(function (memo) {
         var card = renderCard(memo);
@@ -611,7 +615,11 @@
       .catch(function (err) { console.error('[memo] 메모를 불러오지 못했습니다:', err); });
   });
 
-  // 단축키 Alt+M: 지금 보는 페이지에, 직전에 메모를 만든 쪽(처음엔 오른쪽)으로 추가
+  // 단축키 Alt+M: 지금 보는 페이지에, 마지막으로 작업한 메모의 쪽(처음엔 오른쪽)으로 추가.
+  // 작업 = 메모 만들기, 메모를 눌러 입력·편집하기, 메모 옮기기
+  function rememberSide(side) {
+    try { localStorage.setItem(SIDE_KEY, side); } catch (e) { /* 저장 못 해도 동작 */ }
+  }
   function lastSide() {
     try { return localStorage.getItem(SIDE_KEY) === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; }
   }

@@ -14,12 +14,28 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-bottom: 6px;
+  margin: -10px -12px 6px;   /* 카드 윗부분 전체를 잡을 수 있게 넓힌다 */
+  padding: 8px 12px 4px;
+  min-height: 30px;
+  border-radius: 14px 14px 0 0;
+  cursor: grab;
+  user-select: none;
+}
+
+.memo-head:hover {
+  background: rgba(121, 85, 72, 0.06);
+}
+
+.memo-head:active {
+  cursor: grabbing;
+}
+
+.memo-head .memo-delete {
+  cursor: pointer;
 }
 
 /* 옮기기 손잡이 */
 .memo-handle {
-  cursor: grab;
   color: #BCAAA4;
   font-size: 0.9rem;
   line-height: 1;
@@ -27,7 +43,7 @@
   user-select: none;
 }
 
-.memo-handle:hover {
+.memo-head:hover .memo-handle {
   color: #795548;
 }
 
