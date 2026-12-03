@@ -185,7 +185,11 @@
     cards.set(memo.id, c);
     applyStyle(c);
 
-    body.addEventListener('input', function () { scheduleSave(c); updateCollapse(c); });
+    body.addEventListener('input', function () {
+      scheduleSave(c);
+      updateCollapse(c);
+      requestAnimationFrame(function () { keepPage(c.memo.page_no); });
+    });
     body.addEventListener('blur', function () { flushSave(c); });
     body.addEventListener('keydown', function (e) {
       // 형광펜 끝에서 글자를 치면 형광펜 밖에 써지게 (한글 입력은 key가 'Process')
@@ -560,6 +564,36 @@
       .catch(function (err) { setStatus(c, '저장 실패: ' + err.message, true); });
   }
 
+  // 메모를 추가·입력하느라 화면이 밀려도 현재 페이지가 그 메모의 페이지에서 벗어나지 않게 한다.
+  // viewer.js는 #pdf-viewer 세로 중앙선에 걸친 행을 현재 페이지로 보므로, 중앙선을 그 행 안으로 되돌린다.
+  function keepPage(page) {
+    var root = document.getElementById('pdf-viewer');
+    var slot = document.querySelector('.memo-slot[data-page="' + page + '"]');
+    var row = slot && slot.closest('.page-row');
+    if (!root || !row) return;
+    var half = root.clientHeight / 2;
+    var top = row.offsetTop;
+    var bottom = row.offsetTop + row.offsetHeight - 1;
+    var y = root.scrollTop + half;
+    if (y < top) root.scrollTop = Math.max(0, top - half);
+    else if (y > bottom) root.scrollTop = bottom - half;
+  }
+
+  // 새 카드가 보이도록 먼저 메모 칸(slot) 안에서만 스크롤하고, 그래도 안 보일 때만 화면 전체를 움직인다
+  function showInSlot(card) {
+    var root = document.getElementById('pdf-viewer');
+    var slot = card.parentNode;
+    if (!root || !slot) return;
+    var rr = root.getBoundingClientRect();
+    var sr = slot.getBoundingClientRect();
+    var top = Math.max(rr.top, sr.top);
+    var bottom = Math.min(rr.bottom, sr.bottom);
+    var cr = card.getBoundingClientRect();
+    if (cr.bottom > bottom) slot.scrollTop += Math.min(cr.bottom - bottom, cr.top - top);
+    cr = card.getBoundingClientRect();
+    if (cr.top < rr.top || cr.top > rr.bottom - 40) card.scrollIntoView({ block: 'nearest' });
+  }
+
   function createMemo(page, side) {
     if (!documentId || !page) return;
     rememberSide(side);
@@ -567,8 +601,9 @@
       .then(function (memo) {
         var card = renderCard(memo);
         if (placeCard(card, memo)) {
-          card.scrollIntoView({ block: 'nearest' });
-          cards.get(memo.id).body.focus();
+          showInSlot(card);
+          cards.get(memo.id).body.focus({ preventScroll: true });
+          keepPage(page);
         }
       })
       .catch(function (err) { alert('메모를 추가하지 못했습니다: ' + err.message); });
