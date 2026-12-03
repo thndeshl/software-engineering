@@ -1,6 +1,10 @@
+import re
+import uuid
+from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
+from fastapi.responses import FileResponse
 from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
@@ -10,7 +14,7 @@ from app.memo_html import clean_memo_html
 from app.models.document import Document
 from app.models.memo import Memo
 from app.models.user import User
-from app.schemas.memo import MemoCreate, MemoResponse, MemoUpdate
+from app.schemas.memo import MemoCreate, MemoOrder, MemoResponse, MemoUpdate
 
 # 주소는 md 6-3. GET /api/memos/{id}는 만들지 않는다 (B의 GET /api/memos/search와 겹치지 않게)
 router = APIRouter(prefix="/api", tags=["Memos"])
@@ -134,3 +138,77 @@ def delete_memo(
     db.delete(memo)
     db.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+# 메모 이동·순서 변경 (드래그): 옮긴 뒤 그 칸(page_no·side)의 메모 id를 위에서부터 순서대로 받는다
+@router.put("/documents/{document_id}/memos/order", response_model=list[MemoResponse])
+def reorder_memos(
+    document_id: int,
+    payload: MemoOrder,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    document = _get_my_document(db, document_id, current_user)
+    if document.total_pages and payload.page_no > document.total_pages:
+        raise HTTPException(status_code=400, detail="페이지 번호가 문서 범위를 벗어났습니다.")
+    memos = db.query(Memo).filter(
+        Memo.id.in_(payload.memo_ids),
+        Memo.document_id == document_id,
+        Memo.user_id == current_user.id,
+    ).all()
+    by_id = {m.id: m for m in memos}
+    if len(by_id) != len(set(payload.memo_ids)):
+        raise HTTPException(status_code=404, detail="메모를 찾을 수 없습니다.")
+    for order, memo_id in enumerate(payload.memo_ids):
+        memo = by_id[memo_id]
+        memo.page_no = payload.page_no
+        memo.side = payload.side
+        memo.sort_order = order
+    db.commit()
+    return [by_id[i] for i in payload.memo_ids]
+
+
+# ── 메모 이미지 ─────────────────────────────────────────────
+# 파일은 uploads/memo_images/{사용자id}_{임의값}.{확장자}. 파일 이름의 사용자 id로 본인 것만 보여 준다.
+MEMO_IMAGE_DIR = Path("uploads") / "memo_images"
+MEMO_IMAGE_DIR.mkdir(parents=True, exist_ok=True)
+MAX_IMAGE_SIZE = 5 * 1024 * 1024  # 5MB
+IMAGE_NAME_RE = re.compile(r"^(\d+)_[0-9a-f]{32}\.(png|jpg|gif|webp)$")
+MEDIA_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
+
+
+def _image_ext(data: bytes) -> Optional[str]:
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpg"
+    if data[:6] in (b"GIF87a", b"GIF89a"):
+        return "gif"
+    if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+@router.post("/memo-images", status_code=status.HTTP_201_CREATED)
+async def upload_memo_image(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+):
+    data = await file.read(MAX_IMAGE_SIZE + 1)
+    if len(data) > MAX_IMAGE_SIZE:
+        raise HTTPException(status_code=400, detail="이미지는 5MB 이하만 넣을 수 있습니다.")
+    ext = _image_ext(data)
+    if not ext:
+        raise HTTPException(status_code=400, detail="PNG, JPG, GIF, WEBP 이미지만 넣을 수 있습니다.")
+    name = f"{current_user.id}_{uuid.uuid4().hex}.{ext}"
+    (MEMO_IMAGE_DIR / name).write_bytes(data)
+    return {"url": f"/api/memo-images/{name}"}
+
+
+@router.get("/memo-images/{name}")
+def get_memo_image(name: str, current_user: User = Depends(get_current_user)):
+    m = IMAGE_NAME_RE.match(name)
+    path = MEMO_IMAGE_DIR / name
+    if not m or int(m.group(1)) != current_user.id or not path.is_file():
+        raise HTTPException(status_code=404, detail="이미지를 찾을 수 없습니다.")
+    return FileResponse(path, media_type=MEDIA_TYPES[m.group(2)])

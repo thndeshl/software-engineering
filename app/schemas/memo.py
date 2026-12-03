@@ -28,6 +28,13 @@ class MemoUpdate(BaseModel):
     font_size: Optional[int] = Field(default=None, ge=10, le=32)
 
 
+class MemoOrder(BaseModel):
+    """드래그로 옮긴 뒤 한 칸(페이지·쪽)의 메모 순서."""
+    page_no: int = Field(ge=1)
+    side: Side
+    memo_ids: list[int] = Field(min_length=1, max_length=500)
+
+
 class MemoResponse(BaseModel):
     id: int
     document_id: int

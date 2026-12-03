@@ -23,6 +23,19 @@
   ];
   var SIZES = [12, 14, 16, 18, 20, 24];
   var DEFAULT_SIZE = 14;
+  // 형광펜 색: app/memo_html.py의 HIGHLIGHT_CLASSES와 같아야 한다
+  var HL_COLORS = [
+    { key: 'yellow', label: '노랑' },
+    { key: 'green', label: '초록' },
+    { key: 'pink', label: '분홍' },
+    { key: 'sky', label: '하늘' },
+    { key: 'orange', label: '주황' }
+  ];
+  var COLLAPSE_HEIGHT = 200;   // 본문이 이보다 길면 접고 [더보기] (px)
+  var MAX_IMAGE_SIZE = 5 * 1024 * 1024;
+  var ZWSP = '\u200b';        // 형광펜 밖으로 커서를 빼낼 때 쓰는 보이지 않는 글자 (서버가 저장 때 지움)
+  var SIDE_KEY = 'pudin_memo_side';   // 직전에 메모를 만든 쪽 (단축키용)
+  var DATE_KEY = 'pudin_memo_date';   // 'hidden'이면 메모 날짜 숨김
 
   var documentId = null;
   var cards = new Map();  // memo id → { memo, el, body, status, timer, saving, dirty }
@@ -100,13 +113,17 @@
     var card = h('div', 'memo-card');
     card.dataset.memoId = memo.id;
 
-    // 윗줄: 작성일 · 저장 상태 · 삭제
+    // 윗줄: 옮기기 손잡이 · 저장 상태 · 삭제 (작성일은 맨 아래에 작게)
     var head = h('div', 'memo-head');
-    var time = h('span', 'memo-time');
+    var handle = h('span', 'memo-handle', '⠿');
+    handle.title = '끌어서 위치·순서 바꾸기';
     var status = h('span', 'memo-status');
     var del = h('button', 'memo-icon-btn memo-delete', '삭제');
     del.type = 'button';
-    head.append(time, status, del);
+    head.append(handle, status, del);
+    var more = h('button', 'memo-more', '더보기');
+    more.type = 'button';
+    var time = h('div', 'memo-time');
 
     // 본문: 바로 편집 (contenteditable). content는 서버가 허용 태그만 남긴 HTML
     var body = h('div', 'memo-body');
@@ -134,36 +151,85 @@
     var sizeSel = h('select', 'memo-select memo-size');
     sizeSel.title = '글씨 크기';
     SIZES.forEach(function (s) { var o = h('option', null, s + 'px'); o.value = String(s); sizeSel.appendChild(o); });
-    var mark = h('button', 'memo-icon-btn memo-mark-btn', '형광펜');
-    mark.type = 'button';
-    mark.title = '글자를 선택하고 누르면 형광펜, 형광펜 위에서 누르면 지움';
-    tools.append(colorBox, fontSel, sizeSel, mark);
+    // 형광펜: 글자를 드래그해 고른 뒤 색을 누른다
+    var hlBox = h('div', 'memo-hl');
+    hlBox.appendChild(h('span', 'memo-hl-label', '형광펜'));
+    var hlBtns = HL_COLORS.map(function (col) {
+      var b = h('button', 'memo-hl-dot hl-' + col.key);
+      b.type = 'button';
+      b.title = '형광펜 ' + col.label + ' (글자를 드래그한 뒤 누르기)';
+      b.setAttribute('aria-label', b.title);
+      b.addEventListener('click', function () { applyHighlight(c, col.key); });
+      hlBox.appendChild(b);
+      return b;
+    });
+    var hlClear = h('button', 'memo-icon-btn memo-hl-clear', '지우기');
+    hlClear.type = 'button';
+    hlClear.title = '고른 글자의 형광펜 지우기';
+    hlClear.addEventListener('click', function () { applyHighlight(c, null); });
+    hlBox.appendChild(hlClear);
+    var imgBtn = h('button', 'memo-icon-btn memo-img-btn', '이미지');
+    imgBtn.type = 'button';
+    imgBtn.title = '이미지 넣기 (Ctrl+V로 붙여넣기도 됨, 5MB까지)';
+    var imgInput = h('input');
+    imgInput.type = 'file';
+    imgInput.accept = 'image/png,image/jpeg,image/gif,image/webp';
+    imgInput.hidden = true;
+    tools.append(colorBox, fontSel, sizeSel, hlBox, imgBtn, imgInput);
 
-    card.append(head, body, tools);
+    card.append(head, body, more, time, tools);
 
-    var c = { memo: memo, el: card, body: body, time: time, status: status,
+    var c = { memo: memo, el: card, body: body, time: time, status: status, more: more,
               colorBtns: colorBtns, fontSel: fontSel, sizeSel: sizeSel,
-              timer: null, saving: null, dirty: false };
+              timer: null, saving: null, dirty: false, expanded: false, savedRange: null };
     cards.set(memo.id, c);
     applyStyle(c);
 
-    body.addEventListener('input', function () { scheduleSave(c); });
+    body.addEventListener('input', function () { scheduleSave(c); updateCollapse(c); });
     body.addEventListener('blur', function () { flushSave(c); });
-    body.addEventListener('paste', function (e) {
-      // 붙여넣기는 글자만 (다른 사이트의 서식·이미지 방지)
-      e.preventDefault();
-      var text = (e.clipboardData || window.clipboardData).getData('text/plain');
-      document.execCommand('insertText', false, text);
+    body.addEventListener('keydown', function (e) {
+      // 형광펜 끝에서 글자를 치면 형광펜 밖에 써지게 (한글 입력은 key가 'Process')
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key.length === 1 || e.key === 'Process' || e.key === 'Enter') escapeMark(c);
     });
+    body.addEventListener('paste', function (e) {
+      // 이미지는 업로드해서 넣고, 글자는 서식 없이 (다른 사이트의 서식 방지)
+      e.preventDefault();
+      var cd = e.clipboardData || window.clipboardData;
+      var files = Array.prototype.filter.call(cd.files || [], function (f) { return /^image\//.test(f.type); });
+      if (files.length) {
+        c.savedRange = currentRange(c);
+        files.forEach(function (f) { insertImage(c, f); });
+        return;
+      }
+      document.execCommand('insertText', false, cd.getData('text/plain'));
+    });
+    body.addEventListener('load', function () { updateCollapse(c); }, true);  // 이미지 로드 후 길이 다시 재기
+    more.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    more.addEventListener('click', function () { c.expanded = !c.expanded; updateCollapse(c); });
+    card.addEventListener('focusin', function () { updateCollapse(c); });
+    card.addEventListener('focusout', function () { setTimeout(function () { updateCollapse(c); }, 0); });
+    imgBtn.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    imgBtn.addEventListener('click', function () { c.savedRange = currentRange(c); imgInput.click(); });
+    imgInput.addEventListener('change', function () {
+      if (imgInput.files[0]) insertImage(c, imgInput.files[0]);
+      imgInput.value = '';
+    });
+    hlBtns.concat(hlClear).forEach(function (b) {
+      // mousedown에서 막아야 본문의 글자 선택이 풀리지 않는다
+      b.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    });
+    // 드래그: 손잡이를 잡았을 때만 카드를 끌 수 있다 (본문 글자 선택과 겹치지 않게)
+    handle.addEventListener('mousedown', function () { card.draggable = true; });
+    handle.addEventListener('mouseup', function () { card.draggable = false; });
+    card.addEventListener('dragstart', function (e) { onDragStart(c, e); });
+    card.addEventListener('dragend', function () { onDragEnd(); });
     del.addEventListener('click', function () { deleteMemo(c); });
     colorBtns.forEach(function (b) {
       b.addEventListener('click', function () { updateStyle(c, { bg_color: b.dataset.color }); });
     });
     fontSel.addEventListener('change', function () { updateStyle(c, { font_family: fontSel.value || null }); });
     sizeSel.addEventListener('change', function () { updateStyle(c, { font_size: Number(sizeSel.value) }); });
-    // mousedown에서 막아야 본문의 글자 선택이 풀리지 않는다
-    mark.addEventListener('mousedown', function (e) { e.preventDefault(); });
-    mark.addEventListener('click', function () { toggleHighlight(c); });
 
     return card;
   }
@@ -173,10 +239,25 @@
     if (!slot) return false;
     var addBtn = slot.querySelector('.memo-slot-add');
     slot.insertBefore(card, addBtn);
+    var c = cards.get(memo.id);
+    if (c) updateCollapse(c);
     return true;
   }
 
+  // ── 더보기/접기 ────────────────────────────────────────
+  // 편집 중에는 전부 보이고, 편집이 끝나면 길이에 따라 다시 접는다
+  function updateCollapse(c) {
+    var editing = c.el.contains(document.activeElement);
+    var long = c.body.scrollHeight > COLLAPSE_HEIGHT + 24;
+    if (!long) c.expanded = false;
+    c.el.classList.toggle('is-clamped', long && !c.expanded && !editing);
+    c.more.hidden = !long || editing;
+    c.more.textContent = c.expanded ? '접기' : '더보기';
+  }
+
   // ── 형광펜 ─────────────────────────────────────────────
+  // 글자(text node)마다 따로 <mark>로 감싼다. 줄(div)을 통째로 감싸면
+  // 줄바꿈된 글자에서 빈 줄이 생기고 그 줄에 형광펜이 칠해지던 문제가 있었다.
   function closestMark(node, body) {
     while (node && node !== body) {
       if (node.nodeType === 1 && node.tagName === 'MARK') return node;
@@ -191,31 +272,240 @@
     parent.removeChild(el);
   }
 
-  function toggleHighlight(c) {
-    var sel = window.getSelection();
-    if (!sel.rangeCount) return;
-    var range = sel.getRangeAt(0);
-    if (!c.body.contains(range.commonAncestorContainer)) return;
+  function hasContent(node) {
+    return node.textContent.replace(/\u200b/g, '') !== '' ||
+      (node.querySelector && !!node.querySelector('img'));
+  }
 
-    // 형광펜 안에 커서/선택이 있으면 그 형광펜을 지운다
-    var existing = closestMark(range.commonAncestorContainer, c.body);
-    if (existing) {
-      unwrap(existing);
+  function currentRange(c) {
+    var sel = window.getSelection();
+    if (!sel.rangeCount) return null;
+    var r = sel.getRangeAt(0);
+    return c.body.contains(r.commonAncestorContainer) ? r.cloneRange() : null;
+  }
+
+  // 선택 범위에 걸친 글자 조각들 (경계에서 잘라서 돌려준다)
+  function selectedTextNodes(range, body) {
+    var segs = [];
+    var walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+    var n;
+    while ((n = walker.nextNode())) {
+      if (!range.intersectsNode(n)) continue;
+      var a = n === range.startContainer ? range.startOffset : 0;
+      var b = n === range.endContainer ? range.endOffset : n.length;
+      if (a >= b || n.data.slice(a, b).replace(/\u200b/g, '') === '') continue;
+      segs.push([n, a, b]);
+    }
+    return segs.map(function (s) {
+      var t = s[0];
+      if (s[2] < t.length) t.splitText(s[2]);
+      if (s[1] > 0) t = t.splitText(s[1]);
+      return t;
+    });
+  }
+
+  // mark 안에서 t 앞뒤 부분을 같은 색의 다른 mark로 떼어 내, mark에 t만 남긴다
+  function isolate(t, m) {
+    var r = document.createRange();
+    r.setStart(m, 0);
+    r.setEndBefore(t);
+    var before = r.extractContents();
+    if (hasContent(before)) {
+      var mb = m.cloneNode(false);
+      mb.appendChild(before);
+      m.parentNode.insertBefore(mb, m);
+    }
+    r = document.createRange();
+    r.setStartAfter(t);
+    r.setEnd(m, m.childNodes.length);
+    var after = r.extractContents();
+    if (hasContent(after)) {
+      var ma = m.cloneNode(false);
+      ma.appendChild(after);
+      m.parentNode.insertBefore(ma, m.nextSibling);
+    }
+  }
+
+  // 붙어 있는 같은 색 mark는 합치고, 빈 mark는 지운다
+  function tidyMarks(body) {
+    body.querySelectorAll('mark').forEach(function (m) {
+      if (!m.parentNode) return;
+      if (!hasContent(m)) { unwrap(m); return; }
+      var next = m.nextSibling;
+      while (next && next.nodeType === 1 && next.tagName === 'MARK' && next.className === m.className) {
+        while (next.firstChild) m.appendChild(next.firstChild);
+        next.parentNode.removeChild(next);
+        next = m.nextSibling;
+      }
+    });
+    body.normalize();
+  }
+
+  // color: 'yellow' 등 = 칠하기, null = 지우기
+  function applyHighlight(c, color) {
+    var range = currentRange(c);
+    if (!range) return;
+    var cls = color ? 'hl-' + color : '';
+    var sel = window.getSelection();
+
+    if (range.collapsed) {
+      // 커서만 형광펜 위에 있으면 그 형광펜 전체의 색을 바꾸거나 지운다
+      var m = closestMark(range.startContainer, c.body);
+      if (!m) return;
+      if (color) m.className = cls; else unwrap(m);
     } else {
-      if (range.collapsed) return;
-      var frag = range.extractContents();
-      // 선택 안에 있던 형광펜은 풀고 하나로 합친다
-      frag.querySelectorAll('mark').forEach(unwrap);
-      var mark = document.createElement('mark');
-      mark.appendChild(frag);
-      range.insertNode(mark);
-      sel.removeAllRanges();
+      var nodes = selectedTextNodes(range, c.body);
+      if (!nodes.length) return;
+      nodes.forEach(function (t) {
+        var m = closestMark(t, c.body);
+        if (m) {
+          isolate(t, m);
+          if (color) m.className = cls; else unwrap(m);
+        } else if (color) {
+          var mk = document.createElement('mark');
+          mk.className = cls;
+          t.parentNode.insertBefore(mk, t);
+          mk.appendChild(t);
+        }
+      });
+      // 칠한 뒤에는 선택을 풀고 커서를 끝에 둔다 (이어서 치는 글자는 escapeMark가 형광펜 밖으로)
+      var last = nodes[nodes.length - 1];
       var r = document.createRange();
-      r.selectNodeContents(mark);
+      r.setStartAfter(last);
+      r.collapse(true);
+      sel.removeAllRanges();
       sel.addRange(r);
     }
-    c.body.normalize();
+    tidyMarks(c.body);
     scheduleSave(c);
+  }
+
+  // 커서가 형광펜의 맨 끝(또는 맨 앞)에 있으면 형광펜 바깥으로 옮긴다
+  function escapeMark(c) {
+    var sel = window.getSelection();
+    if (!sel.rangeCount || !sel.isCollapsed) return;
+    var m = closestMark(sel.anchorNode, c.body);
+    if (!m) return;
+    var caret = sel.getRangeAt(0);
+    var r = document.createRange();
+    r.setStart(caret.startContainer, caret.startOffset);
+    r.setEnd(m, m.childNodes.length);
+    var atEnd = !hasContent(r.cloneContents());
+    r = document.createRange();
+    r.setStart(m, 0);
+    r.setEnd(caret.startContainer, caret.startOffset);
+    var atStart = !atEnd && !hasContent(r.cloneContents());
+    if (!atEnd && !atStart) return;
+    var z = document.createTextNode(ZWSP);
+    m.parentNode.insertBefore(z, atEnd ? m.nextSibling : m);
+    var nr = document.createRange();
+    nr.setStart(z, 1);
+    nr.collapse(true);
+    sel.removeAllRanges();
+    sel.addRange(nr);
+  }
+
+  // ── 이미지 ─────────────────────────────────────────────
+  function insertImage(c, file) {
+    if (file.size > MAX_IMAGE_SIZE) { alert('이미지는 5MB 이하만 넣을 수 있습니다.'); return; }
+    var range = c.savedRange;
+    setStatus(c, '이미지 올리는 중…');
+    var fd = new FormData();
+    fd.append('file', file);
+    fetch('/api/memo-images', { method: 'POST', body: fd, credentials: 'same-origin' })
+      .then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (data) {
+          if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : '요청 실패 (' + res.status + ')');
+          return data;
+        });
+      })
+      .then(function (data) {
+        if (!cards.has(c.memo.id)) return;
+        var img = document.createElement('img');
+        img.src = data.url;
+        img.alt = '';
+        if (range && c.body.contains(range.commonAncestorContainer)) {
+          range.deleteContents();
+          range.insertNode(img);
+        } else {
+          c.body.appendChild(img);
+        }
+        // 다음 이미지·글자는 이 이미지 뒤에
+        var r = document.createRange();
+        r.setStartAfter(img);
+        r.collapse(true);
+        c.savedRange = r;
+        scheduleSave(c);
+        updateCollapse(c);
+      })
+      .catch(function (err) { setStatus(c, '이미지 실패: ' + err.message, true); });
+  }
+
+  // ── 드래그로 위치·순서 바꾸기 ──────────────────────────
+  var dragC = null;
+  var dropMarker = h('div', 'memo-drop-marker');
+
+  function onDragStart(c, e) {
+    if (!c.el.draggable) return;
+    dragC = c;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('application/x-pudin-memo', String(c.memo.id));
+    setTimeout(function () { c.el.classList.add('is-dragging'); }, 0);
+  }
+
+  function onDragEnd() {
+    if (dragC) {
+      dragC.el.classList.remove('is-dragging');
+      dragC.el.draggable = false;
+    }
+    dragC = null;
+    dropMarker.remove();
+  }
+
+  // 마우스 높이에 따라 끼워 넣을 자리 (그 앞에 넣을 카드, 없으면 [+ 메모] 버튼)
+  function dropBefore(slot, y) {
+    var list = slot.querySelectorAll('.memo-card');
+    for (var i = 0; i < list.length; i++) {
+      if (list[i] === dragC.el) continue;
+      var rect = list[i].getBoundingClientRect();
+      if (y < rect.top + rect.height / 2) return list[i];
+    }
+    return slot.querySelector('.memo-slot-add');
+  }
+
+  document.addEventListener('dragover', function (e) {
+    if (!dragC) return;
+    var slot = e.target.closest && e.target.closest('.memo-slot');
+    if (!slot) { dropMarker.remove(); return; }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    var before = dropBefore(slot, e.clientY);
+    if (dropMarker.nextSibling !== before || dropMarker.parentNode !== slot) slot.insertBefore(dropMarker, before);
+  });
+
+  document.addEventListener('drop', function (e) {
+    if (!dragC) return;
+    var slot = e.target.closest && e.target.closest('.memo-slot');
+    if (!slot) return;
+    e.preventDefault();  // 본문(contenteditable)에 글자로 들어가지 않게
+    var c = dragC;
+    if (dropMarker.parentNode === slot) slot.insertBefore(c.el, dropMarker);
+    onDragEnd();
+    saveOrder(c, slot);
+  });
+
+  function saveOrder(c, slot) {
+    var page = Number(slot.dataset.page);
+    var side = slot.dataset.side;
+    var ids = Array.prototype.map.call(slot.querySelectorAll('.memo-card'), function (el) { return Number(el.dataset.memoId); });
+    setStatus(c, '저장 중…');
+    api('PUT', '/api/documents/' + documentId + '/memos/order', { page_no: page, side: side, memo_ids: ids })
+      .then(function () {
+        c.memo.page_no = page;
+        c.memo.side = side;
+        if (!c.dirty) setStatus(c, '저장됨');
+      })
+      .catch(function (err) { setStatus(c, '이동 저장 실패: ' + err.message, true); });
   }
 
   // ── 저장 ───────────────────────────────────────────────
@@ -268,6 +558,7 @@
 
   function createMemo(page, side) {
     if (!documentId || !page) return;
+    try { localStorage.setItem(SIDE_KEY, side); } catch (e) { /* 저장 못 해도 동작 */ }
     return api('POST', '/api/documents/' + documentId + '/memos', { page_no: page, side: side, content: '' })
       .then(function (memo) {
         var card = renderCard(memo);
@@ -320,18 +611,39 @@
       .catch(function (err) { console.error('[memo] 메모를 불러오지 못했습니다:', err); });
   });
 
-  // 헤더의 [+ 메모 추가]: 현재 페이지 오른쪽에 추가
-  function bindHeaderButton() {
-    var btn = document.getElementById('add-memo-btn');
+  // 단축키 Alt+M: 지금 보는 페이지에, 직전에 메모를 만든 쪽(처음엔 오른쪽)으로 추가
+  function lastSide() {
+    try { return localStorage.getItem(SIDE_KEY) === 'left' ? 'left' : 'right'; } catch (e) { return 'right'; }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== 'KeyM') return;
+    if (!documentId) return;
+    e.preventDefault();
+    var page = window.PudinViewer ? window.PudinViewer.getCurrentPage() : 0;
+    if (page) createMemo(page, lastSide());
+  });
+
+  // 메모 날짜: 도구줄 버튼으로 숨김 / 하단에 작게
+  function bindDateToggle() {
+    var btn = document.getElementById('memo-date-toggle');
     if (!btn) return;
+    function apply(hidden) {
+      document.body.classList.toggle('memo-date-hidden', hidden);
+      btn.textContent = hidden ? '날짜 보이기' : '날짜 숨기기';
+      btn.setAttribute('aria-pressed', String(hidden));
+    }
+    var hidden = false;
+    try { hidden = localStorage.getItem(DATE_KEY) === 'hidden'; } catch (e) { /* 기본: 보이기 */ }
+    apply(hidden);
     btn.addEventListener('click', function () {
-      var page = window.PudinViewer ? window.PudinViewer.getCurrentPage() : 0;
-      if (page) createMemo(page, 'right');
+      hidden = !hidden;
+      apply(hidden);
+      try { localStorage.setItem(DATE_KEY, hidden ? 'hidden' : 'shown'); } catch (e) { /* 무시 */ }
     });
   }
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', bindHeaderButton);
+    document.addEventListener('DOMContentLoaded', bindDateToggle);
   } else {
-    bindHeaderButton();
+    bindDateToggle();
   }
 })();

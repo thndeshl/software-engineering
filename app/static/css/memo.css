@@ -17,8 +17,44 @@
   margin-bottom: 6px;
 }
 
-.memo-head .memo-time {
-  margin-bottom: 0;
+/* 옮기기 손잡이 */
+.memo-handle {
+  cursor: grab;
+  color: #BCAAA4;
+  font-size: 0.9rem;
+  line-height: 1;
+  padding: 2px 2px;
+  user-select: none;
+}
+
+.memo-handle:hover {
+  color: #795548;
+}
+
+.memo-card.is-dragging {
+  opacity: 0.4;
+}
+
+/* 드래그 중 끼워 넣을 자리 */
+.memo-drop-marker {
+  flex: none;
+  height: 3px;
+  margin: -6px 0;
+  border-radius: 2px;
+  background: #D37A3B;
+}
+
+/* 작성일: 맨 아래에 작고 흐리게. 도구줄의 [날짜 숨기기]로 감춤 */
+.memo-card .memo-time {
+  margin: 6px 0 0;
+  font-size: 0.65rem;
+  color: #A1887F;
+  opacity: 0.75;
+  text-align: right;
+}
+
+body.memo-date-hidden .memo-card .memo-time {
+  display: none;
 }
 
 .memo-status {
@@ -69,11 +105,57 @@
   color: #BCAAA4;
 }
 
-.memo-body mark {
-  background-color: #FFF176;
-  color: inherit;
-  padding: 0 1px;
+.memo-body img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 4px 0;
+  border-radius: 6px;
 }
+
+/* 길면 접기 (메모 안 스크롤 없이 [더보기]로 펼침) */
+.memo-card.is-clamped .memo-body {
+  max-height: 200px;  /* memo.js의 COLLAPSE_HEIGHT와 같게 */
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 75%, transparent);
+  mask-image: linear-gradient(to bottom, #000 75%, transparent);
+}
+
+.memo-more {
+  display: block;
+  margin: 4px 0 0;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #D37A3B;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.memo-more[hidden] {
+  display: none;
+}
+
+.memo-more:hover {
+  text-decoration: underline;
+}
+
+/* 형광펜 색 (class 없는 예전 형광펜은 노랑) */
+.memo-body mark,
+.hl-yellow { background-color: #FFF176; }
+.hl-green  { background-color: #B9F6CA; }
+.hl-pink   { background-color: #FFC1D9; }
+.hl-sky    { background-color: #B3E5FC; }
+.hl-orange { background-color: #FFD59E; }
+
+.memo-body mark {
+  color: inherit;
+  padding: 0;
+}
+.memo-body mark.hl-green  { background-color: #B9F6CA; }
+.memo-body mark.hl-pink   { background-color: #FFC1D9; }
+.memo-body mark.hl-sky    { background-color: #B3E5FC; }
+.memo-body mark.hl-orange { background-color: #FFD59E; }
 
 .memo-card[data-font="sans"]  .memo-body { font-family: "Malgun Gothic", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
 .memo-card[data-font="serif"] .memo-body { font-family: "Batang", "AppleMyungjo", "Noto Serif KR", serif; }
@@ -127,8 +209,52 @@
   max-width: 100%;
 }
 
-.memo-mark-btn {
-  background: #FFF59D;
+.memo-hl {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.memo-hl-label {
+  font-size: 0.72rem;
+  color: #795548;
+}
+
+.memo-hl-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 3px;
+  border: 1px solid #D7CCC8;
+  cursor: pointer;
+  padding: 0;
+}
+
+/* 워크스페이스 도구줄: 단축키 안내 · 날짜 옵션 */
+.memo-options {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.memo-shortcut-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.memo-option-btn {
+  border: 1px solid var(--border-soft);
+  background: transparent;
+  color: var(--text-muted);
+  border-radius: 6px;
+  padding: 3px 8px;
+  font-size: 0.75rem;
+  cursor: pointer;
+}
+
+.memo-option-btn:hover {
+  color: var(--accent-caramel);
+  border-color: var(--accent-caramel);
 }
 
 /* 슬롯 맨 아래 [+ 메모] (마우스를 올렸을 때 진하게) */

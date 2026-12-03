@@ -388,3 +388,24 @@
     color: #857568;
     font-size: 13px;
 }
+
+/* PDF 제목 검색 */
+.doc-title-search {
+    margin: 0 0 16px;
+}
+
+.doc-title-search input {
+    width: 100%;
+    box-sizing: border-box;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid #e5d8ca;
+    border-radius: 8px;
+    background: #fffdfb;
+    color: #59483b;
+    outline: none;
+}
+
+.doc-title-search input:focus {
+    border-color: #8b6952;
+}

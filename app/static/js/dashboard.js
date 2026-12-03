@@ -13,6 +13,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let categories = [];
   let selectedCategoryId = "all";
 
+  // PDF 제목 검색: 입력하는 대로 현재 카테고리 안에서 거른다
+  const titleSearch = document.getElementById("doc-title-search");
+  if (titleSearch) titleSearch.addEventListener("input", () => renderDocuments());
+
   function showMessage(text, isError = false) {
     message.textContent = text;
     message.style.color = isError ? "#c0392b" : "#6b8e23";
@@ -207,18 +211,21 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderDocuments() {
     docList.replaceChildren();
 
-    const filteredDocuments =
-      selectedCategoryId === "all"
-        ? documents
-        : documents.filter(
-            (doc) => String(doc.category_id) === String(selectedCategoryId)
-          );
+    const keyword = titleSearch ? titleSearch.value.trim().toLowerCase() : "";
+    const filteredDocuments = documents.filter(
+      (doc) =>
+        (selectedCategoryId === "all" ||
+          String(doc.category_id) === String(selectedCategoryId)) &&
+        (!keyword || doc.title.toLowerCase().includes(keyword))
+    );
 
     if (filteredDocuments.length === 0) {
       const empty = document.createElement("p");
       empty.textContent =
         documents.length === 0
           ? "아직 업로드한 PDF가 없습니다."
+          : keyword
+          ? "제목에 '" + keyword + "'이(가) 들어간 문서가 없습니다."
           : "이 카테고리에 등록된 문서가 없습니다.";
 
       docList.appendChild(empty);
